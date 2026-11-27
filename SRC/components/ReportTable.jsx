@@ -1161,36 +1161,50 @@ export default function ReportTable({
               if (item.kind === 'item-col-head') {
                 return (
                   <tr key={`ich-${i}`} className="sale-list-item-col-head sale-list-item-summary-head">
-                    <th scope="col" className="bill-code">
-                      Item code
+                    <th scope="col" colSpan={SALE_LIST_LEAD_COL_SPAN} className="sale-list-item-summary-lead">
+                      <div className="sale-list-item-sum-lead-inner">
+                        <span className="sale-list-item-sum-h-code">Item code</span>
+                        <span className="sale-list-item-sum-h-name">Item name</span>
+                      </div>
                     </th>
-                    <th scope="col" className="ledger-detail">
-                      Item name
-                    </th>
-                    <th scope="col" className="text-right">
+                    <th scope="col" className="text-right sale-list-item-sum-measure-head">
                       Qty
                     </th>
-                    <th scope="col" className="text-right">
+                    <th scope="col" className="text-right sale-list-item-sum-measure-head">
                       Weight
                     </th>
-                    <th scope="col" className="text-right">
+                    <th scope="col" className="sale-list-item-summary-rate-head">
+                      —
+                    </th>
+                    <th scope="col" className="text-right sale-list-item-sum-measure-head">
                       Amount
                     </th>
-                    <td colSpan={SALE_LIST_COL_COUNT - 5} className="sale-list-item-summary-filler sale-list-item-summary-filler--trail" />
+                    <td
+                      colSpan={SALE_LIST_COL_COUNT - SALE_LIST_LEAD_COL_SPAN - 4}
+                      className="sale-list-item-summary-filler sale-list-item-summary-filler--trail"
+                    />
                   </tr>
                 );
               }
               if (item.kind === 'grand-item') {
                 return (
                   <tr key={`gi-${i}-${item.code}`} className="sale-list-grand-item sale-list-item-summary-row">
-                    <td className="bill-code">{item.code && item.code !== '—' ? item.code : '—'}</td>
-                    <td className="ledger-detail">
-                      <strong>{item.name}</strong>
+                    <td colSpan={SALE_LIST_LEAD_COL_SPAN} className="sale-list-item-summary-lead">
+                      <div className="sale-list-item-sum-lead-inner">
+                        <span className="sale-list-item-sum-code">{item.code && item.code !== '—' ? item.code : '—'}</span>
+                        <span className="sale-list-item-sum-name">
+                          <strong>{item.name}</strong>
+                        </span>
+                      </div>
                     </td>
-                    <td className="text-right">{fmtAlways(item.qnty)}</td>
-                    <td className="text-right">{fmtAlways(item.weight)}</td>
-                    <td className="text-right">{fmtAlways(item.amount)}</td>
-                    <td colSpan={SALE_LIST_COL_COUNT - 5} className="sale-list-item-summary-filler sale-list-item-summary-filler--trail">
+                    <td className="text-right sale-list-item-sum-measure">{fmtAlways(item.qnty)}</td>
+                    <td className="text-right sale-list-item-sum-measure">{fmtAlways(item.weight)}</td>
+                    <td className="sale-list-item-summary-rate-pad sale-list-item-sum-rate-dash">—</td>
+                    <td className="text-right sale-list-item-sum-measure">{fmtAlways(item.amount)}</td>
+                    <td
+                      colSpan={SALE_LIST_COL_COUNT - SALE_LIST_LEAD_COL_SPAN - 4}
+                      className="sale-list-item-summary-filler sale-list-item-summary-filler--trail"
+                    >
                       —
                     </td>
                   </tr>

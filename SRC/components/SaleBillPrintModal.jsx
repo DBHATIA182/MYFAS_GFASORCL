@@ -90,6 +90,223 @@ function cleanPrintText(raw) {
   return s;
 }
 
+function exportUnitLabel(row) {
+  const unit = v(row, 'UNIT', 'unit').trim();
+  if (unit) return unit;
+  const st = v(row, 'STATUS', 'status').trim().toUpperCase();
+  if (st === 'B') return 'BAGS';
+  if (st === 'K') return 'KATTA';
+  if (st === 'H') return 'HKATTA';
+  return st;
+}
+
+function fmtWt(val) {
+  const x = parseFloat(val) || 0;
+  return x.toLocaleString('en-IN', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+}
+
+function ExportSaleBillSheet({
+  header,
+  first,
+  lines,
+  totals,
+  compDisplayName,
+  amountInWords,
+  terms,
+  gWeightHeader,
+  rateHeader,
+}) {
+  const h = header || {};
+  const f = first || {};
+  const lineOf = (...keys) => cleanPrintText(rowFieldAny(h, keys));
+  const biz = lineOf('b_header', 'comp_header', 'business', 'comp_business');
+  const add1 = lineOf('comp_add1', 'compadd1', 'address1');
+  const add2 = lineOf('comp_add2', 'compadd2', 'address2');
+  const add3 = lineOf('comp_add3', 'compadd3', 'address3');
+  const phones = [lineOf('comp_tel1', 'tel1'), lineOf('comp_tel2', 'tel2')].filter(Boolean).join(',');
+  const gstNo = lineOf('gst_no', 'comp_gst', 'gstin');
+  const pan = lineOf('comp_pan', 'pan', 'company_pan');
+  const iec = lineOf('comp_tin', 'iec_no', 'tin_no');
+  const email = lineOf('email', 'comp_email');
+  const compState = [lineOf('state_code', 'comp_state_code'), lineOf('state', 'comp_state')].filter(Boolean).join(' ');
+  const invoiceNo = v(f, 'SALE_INV_NO', 'sale_inv_no') || v(f, 'BILL_NO', 'bill_no') || '—';
+  const conv = n(f, 'CONV_RATE', 'conv_rate');
+  const partyState = [v(f, 'STATE_CODE', 'state_code'), v(f, 'STATE', 'state')].filter(Boolean).join(' ');
+  const delvState = [v(f, 'DELV_STATE_CODE', 'delv_state_code'), v(f, 'DELV_STATE', 'delv_state')].filter(Boolean).join(' ');
+  const partyCity = [v(f, 'ADD3', 'add3'), v(f, 'CITY', 'city')].filter(Boolean).join(' ');
+  const delvCity = [v(f, 'DELV_ADD3', 'delv_add3'), v(f, 'DELV_CITY', 'delv_city')].filter(Boolean).join(' ');
+  const remarks4 = v(f, 'REMARKS4', 'remarks4');
+  let sumQty = 0;
+  let sumWgt = 0;
+  for (const row of lines) {
+    sumQty += n(row, 'QNTY', 'qnty');
+    sumWgt += n(row, 'WEIGHT', 'weight');
+  }
+  const extraRows = [
+    ['DISCOUNT', totals.disAmt],
+    ['CGST', totals.sumC],
+    ['SGST', totals.sumS],
+    ['IGST', totals.sumI],
+    ['LABOUR', n(f, 'LABOUR', 'labour')],
+    ['FREIGHT', totals.freight],
+  ].filter(([, amt]) => Math.abs(amt) > 0.0001);
+  for (const item of totals.expenseItems || []) extraRows.push([item.label, item.amount]);
+
+  return (
+    <div id="sale-bill-print-area" className="sale-bill-print-doc sale-bill-print-doc--export">
+      <div className="exp-inv-banner">
+        <div className="exp-inv-copy">Original Copy</div>
+        <div className="exp-inv-doc-title">BILL OF SUPPLY</div>
+        <div className="exp-inv-co">{compDisplayName}</div>
+        {biz ? <div className="exp-inv-biz">{biz}</div> : null}
+        {add1 ? <div>{add1}</div> : null}
+        {add2 ? <div>{add2}</div> : null}
+        {add3 ? <div>{add3}</div> : null}
+        {phones ? <div>PH:-{phones}</div> : null}
+        <div>GST NO.:-{gstNo}</div>
+        {pan ? <div>PAN :-{pan}</div> : null}
+        {iec ? <div>IEC No.:-{iec}</div> : null}
+        <div>EMAIL:-{email}</div>
+      </div>
+      <div className="exp-inv-meta">
+        <span><strong>Invoice No.</strong> {invoiceNo}</span>
+        <span><strong>Dated</strong> {formatLedgerDateDisplay(f.BILL_DATE ?? f.bill_date)}</span>
+        <span><strong>State</strong> {compState}</span>
+        <span><strong>Page No.</strong> 1</span>
+      </div>
+      <div className="exp-inv-parties">
+        <div className="exp-inv-party">
+          <div className="exp-inv-party-h">Details of Receiver (Billed To)</div>
+          <div className="exp-inv-party-name">{v(f, 'NAME', 'name')}</div>
+          {v(f, 'ADD1', 'add1') ? <div>{v(f, 'ADD1', 'add1')}</div> : null}
+          {v(f, 'ADD2', 'add2') ? <div>{v(f, 'ADD2', 'add2')}</div> : null}
+          {partyCity ? <div>{partyCity}</div> : null}
+          <div>Gstin {v(f, 'GST_NO', 'gst_no')} &nbsp; Pan {v(f, 'PAN', 'pan')}</div>
+          <div>Tel. {v(f, 'TEL_NO_O', 'tel_no_o')}</div>
+          <div>State {partyState}</div>
+          <div>Email {v(f, 'EMAIL', 'email')}</div>
+          <div>Broker {v(f, 'BK_NAME', 'bk_name')}</div>
+        </div>
+        <div className="exp-inv-party">
+          <div className="exp-inv-party-h">Detail Of Consignee (Shipped To)</div>
+          <div className="exp-inv-party-name">{v(f, 'DELV_NAME', 'delv_name') || v(f, 'NAME', 'name')}</div>
+          {(v(f, 'DELV_ADD1', 'delv_add1') || v(f, 'ADD1', 'add1')) ? <div>{v(f, 'DELV_ADD1', 'delv_add1') || v(f, 'ADD1', 'add1')}</div> : null}
+          {(v(f, 'DELV_ADD2', 'delv_add2') || v(f, 'ADD2', 'add2')) ? <div>{v(f, 'DELV_ADD2', 'delv_add2') || v(f, 'ADD2', 'add2')}</div> : null}
+          {(delvCity || partyCity) ? <div>{delvCity || partyCity}</div> : null}
+          <div>Gstin {v(f, 'DELV_GST_NO', 'delv_gst_no') || v(f, 'GST_NO', 'gst_no')} &nbsp; Pan {v(f, 'DELV_PAN', 'delv_pan') || v(f, 'PAN', 'pan')}</div>
+          <div>TelNo {v(f, 'DELV_TEL_NO_O', 'delv_tel_no_o') || v(f, 'TEL_NO_O', 'tel_no_o')}</div>
+          <div>State {delvState || partyState}</div>
+          <div>Email {v(f, 'DELV_EMAIL', 'delv_email') || v(f, 'EMAIL', 'email')}</div>
+          <div>Conv.Rate {conv ? conv.toLocaleString('en-IN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : ''}</div>
+        </div>
+      </div>
+      <table className="exp-inv-table">
+        <thead>
+          <tr>
+            <th>Sr. No.</th>
+            <th>Description of goods</th>
+            <th>Hsn Code</th>
+            <th>Unit</th>
+            <th className="num">Qty.</th>
+            <th className="num">Pkg.</th>
+            <th className="num">Weight<br />{gWeightHeader}</th>
+            <th className="num">Usd.Rate<br />{rateHeader}</th>
+            <th className="num">Usd.Amt.</th>
+            <th className="num">Rate<br />{rateHeader}</th>
+            <th className="num">Value<br />INR</th>
+            <th className="num">Gst %</th>
+            <th className="num">Gst Value<br />INR</th>
+          </tr>
+        </thead>
+        <tbody>
+          {lines.map((row, i) => {
+            const gstPer = n(row, 'CGST_PER', 'cgst_per') + n(row, 'SGST_PER', 'sgst_per') + n(row, 'IGST_PER', 'igst_per');
+            const gstAmt = n(row, 'CGST_AMT', 'cgst_amt') + n(row, 'SGST_AMT', 'sgst_amt') + n(row, 'IGST_AMT', 'igst_amt');
+            const marka = v(row, 'MARKA', 'marka');
+            const desc = [v(row, 'ITEM_NAME', 'item_name'), marka].filter(Boolean).join(' ');
+            return (
+              <tr key={i}>
+                <td>{i + 1}</td>
+                <td>{desc}</td>
+                <td>{String(v(row, 'HSN_CODE', 'hsn_code')).slice(0, 8)}</td>
+                <td>{exportUnitLabel(row)}</td>
+                <td className="num">{fmtQty(row.QNTY ?? row.qnty)}</td>
+                <td className="num">{fmtQty(row.PACKING ?? row.packing)}</td>
+                <td className="num">{fmtWt(row.WEIGHT ?? row.weight)}</td>
+                <td className="num">{fmtAmt(row.USD_RATE ?? row.usd_rate)}</td>
+                <td className="num">{fmtAmt(row.USD_AMT ?? row.usd_amt)}</td>
+                <td className="num">{fmtAmt(row.RATE ?? row.rate)}</td>
+                <td className="num">{fmtAmt(row.AMOUNT ?? row.amount)}</td>
+                <td className="num">{fmtAmt(gstPer)}</td>
+                <td className="num">{fmtAmt(gstAmt)}</td>
+              </tr>
+            );
+          })}
+          <tr className="exp-inv-rule" aria-hidden="true">
+            <td colSpan={13}>&nbsp;</td>
+          </tr>
+          <tr className="exp-inv-total">
+            <td />
+            <td>TOTAL</td>
+            <td />
+            <td />
+            <td className="num">{fmtQty(sumQty)}</td>
+            <td />
+            <td className="num">{fmtWt(sumWgt)}</td>
+            <td />
+            <td />
+            <td />
+            <td className="num">{fmtAmt(totals.sumAmt)}</td>
+            <td />
+            <td />
+          </tr>
+          {extraRows.map(([label, amt]) => (
+            <tr key={label} className="exp-inv-extra">
+              <td />
+              <td>{label}</td>
+              <td colSpan={8} />
+              <td className="num">{fmtAmt(amt)}</td>
+              <td />
+              <td />
+            </tr>
+          ))}
+          <tr className="exp-inv-rule" aria-hidden="true">
+            <td colSpan={13}>&nbsp;</td>
+          </tr>
+          <tr className="exp-inv-net">
+            <td />
+            <td>NET AMOUNT INR</td>
+            <td colSpan={8} />
+            <td className="num">{fmtAmt(totals.billAmt || totals.sumAmt)}</td>
+            <td />
+            <td />
+          </tr>
+        </tbody>
+      </table>
+      <div className="exp-inv-words">INR In Words:{amountInWords} ({remarks4})</div>
+      <div className="exp-inv-line" />
+      <div className="exp-inv-transport">
+        <span><strong>Truck No.</strong> {v(f, 'TRUCK_NO', 'truck_no')}</span>
+        <span><strong>G.R.No.</strong> {v(f, 'GR_NO', 'gr_no')}</span>
+        <span><strong>Tpt</strong> {v(f, 'TPT', 'tpt')}</span>
+      </div>
+      <div className="exp-inv-line" />
+      <div className="exp-inv-foot">
+        <div>
+          <div><strong>Terms &amp; Condition.:</strong></div>
+          {terms.map((term, idx) => (
+            <div key={idx}>{idx + 1}. {term}</div>
+          ))}
+        </div>
+        <div className="exp-inv-sign">
+          <div>For {compDisplayName}</div>
+          <div className="exp-inv-auth">Auth.Signatory</div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function SaleBillPrintModal({
   open,
   onClose,
@@ -224,6 +441,7 @@ export default function SaleBillPrintModal({
   }, [first]);
 
   const isCreditNoteSale = saleTypeFromBillParams === 'CN' || saleTypeFromFirstLine === 'CN';
+  const isExportSale = saleTypeFromBillParams === 'SE' || saleTypeFromFirstLine === 'SE';
 
   const docTitle = useMemo(() => {
     if (isCreditNoteSale) return 'CREDIT NOTE';
@@ -551,6 +769,18 @@ export default function SaleBillPrintModal({
                 title="Sale bill mobile preview"
                 className="sale-bill-mobile-pdf-preview"
                 srcDoc={mobilePreviewHtml}
+              />
+            ) : isExportSale ? (
+              <ExportSaleBillSheet
+                header={header}
+                first={first}
+                lines={lines}
+                totals={totals}
+                compDisplayName={compDisplayName}
+                amountInWords={amountInWords}
+                terms={terms}
+                gWeightHeader={gWeightHeader}
+                rateHeader={rateHeader}
               />
             ) : (
             <div

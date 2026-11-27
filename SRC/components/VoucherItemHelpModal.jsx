@@ -36,6 +36,7 @@ export default function VoucherItemHelpModal({
   initialFilter = '',
   onSelect,
   onClose,
+  className = '',
 }) {
   const [filter, setFilter] = useState('');
   const [searchIn, setSearchIn] = useState('item_name');
@@ -79,6 +80,7 @@ export default function VoucherItemHelpModal({
     const onKey = (e) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopImmediatePropagation();
         onClose?.();
         return;
       }
@@ -108,7 +110,12 @@ export default function VoucherItemHelpModal({
   if (!open) return null;
 
   return (
-    <div className="voucher-help-modal" role="dialog" aria-modal="true" aria-label={title}>
+    <div
+      className={`voucher-help-modal${className ? ` ${className}` : ''}`}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
       <button type="button" className="voucher-help-modal__backdrop" aria-label="Close" onClick={onClose} />
       <div className="voucher-help-modal__panel voucher-help-modal__panel--account">
         <header className="voucher-help-modal__head">

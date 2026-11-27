@@ -243,6 +243,16 @@
   min-height: 0;
 }
 
+/* Status is a one-line hint. voucherEntryForm.css sets flex:1 for voucher footers,
+   which here (column layout) opens a huge empty band after New. */
+.purchase-bill-form.sale-entry-desktop__body > .voucher-entry-form__status {
+  flex: 0 0 auto;
+  flex-basis: auto;
+  width: 100%;
+  margin: 0;
+  padding: 0.2rem 0.15rem;
+}
+
 /* ── Tabs ── */
 .pb-tabs {
   display: flex;
@@ -672,10 +682,11 @@
   font-size: 0.65rem;
 }
 
-/* ── Header tab — no scroll, slightly larger ── */
+/* ── Header tab — hug content; do not stretch and leave a gap above totals ── */
 .pb-tab-panel--header {
   overflow: visible;
   max-height: none;
+  flex: 0 0 auto;
   flex-shrink: 0;
   padding: 0.15rem 0;
 }

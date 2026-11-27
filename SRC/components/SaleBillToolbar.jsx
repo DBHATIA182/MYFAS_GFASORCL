@@ -16,6 +16,7 @@ export default function SaleBillToolbar({
   onClose,
   onList,
   onPrint,
+  onPosting,
   onChecklist,
 }) {
   const editActive = mode === 'edit';
@@ -35,6 +36,7 @@ export default function SaleBillToolbar({
       <GfasToolbarBtn icon="close" label="Close" onClick={onClose} disabled={busy} />
       <GfasToolbarBtn icon="list" label="List" onClick={onList} disabled={busy} />
       <GfasToolbarBtn icon="print" label="Print" onClick={onPrint} disabled={busy || !hasBill} />
+      <GfasToolbarBtn icon="voucher" label="Posting" onClick={onPosting} disabled={busy || !hasBill} />
       <GfasToolbarBtn icon="checklist" label="Checklist" onClick={onChecklist} disabled={busy} />
     </GfasToolbar>
   );

@@ -4839,8 +4839,8 @@ tr.sale-list-item-summary-head th {
 }
 
 /*
- * Item-wise summary: Code+Name share one cell spanning Tp???BKH (cols 1???14).
- * Qty / Wt / Amount use the same physical cols as detail rows (15???17).
+ * Item-wise summary: Code+Name share one cell spanning the lead columns (through Status).
+ * Qty / Wt / Amount use the same physical columns as the detail rows.
  */
 .report-table--sale-list tr.sale-list-item-summary-head th.sale-list-item-summary-lead,
 .report-table--sale-list tr.sale-list-item-summary-row td.sale-list-item-summary-lead {
@@ -5176,6 +5176,148 @@ td.sale-list-total-pad {
 .sale-bill-print-doc--bill-of-supply {
   font-size: 0.92rem;
   line-height: 1.45;
+}
+
+.sale-bill-print-doc--export {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 0.78rem;
+  color: #111;
+  max-width: 920px;
+  margin: 0 auto;
+}
+
+.exp-inv-banner {
+  position: relative;
+  text-align: center;
+  padding-bottom: 0.35rem;
+}
+
+.exp-inv-copy {
+  position: absolute;
+  right: 0;
+  top: 0;
+  font-size: 0.75rem;
+}
+
+.exp-inv-doc-title {
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-decoration: underline;
+}
+
+.exp-inv-co {
+  font-size: 1.15rem;
+  font-weight: 700;
+  margin-top: 0.15rem;
+}
+
+.exp-inv-biz {
+  font-weight: 700;
+}
+
+.exp-inv-meta {
+  display: grid;
+  grid-template-columns: 1.3fr 1.2fr 1.1fr auto;
+  gap: 0.35rem;
+  border-top: 1px solid #111;
+  border-bottom: 1px solid #111;
+  padding: 0.2rem 0.15rem;
+  margin-top: 0.35rem;
+}
+
+.exp-inv-parties {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid #111;
+}
+
+.exp-inv-party {
+  padding: 0.25rem 0.4rem 0.35rem;
+  min-height: 7.5rem;
+}
+
+.exp-inv-party + .exp-inv-party {
+  border-left: 1px solid #111;
+}
+
+.exp-inv-party-h {
+  font-weight: 700;
+  margin-bottom: 0.15rem;
+}
+
+.exp-inv-party-name {
+  font-weight: 700;
+}
+
+.exp-inv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.15rem;
+}
+
+.exp-inv-table th,
+.exp-inv-table td {
+  border: none;
+  padding: 0.12rem 0.18rem;
+  vertical-align: top;
+}
+
+.exp-inv-table th {
+  font-weight: 700;
+  text-align: left;
+  border-bottom: 1px solid #111;
+  font-size: 0.72rem;
+}
+
+.exp-inv-table .num {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.exp-inv-rule td {
+  border-top: 1px solid #111;
+  padding: 0;
+  height: 1px;
+  line-height: 1px;
+  font-size: 1px;
+}
+
+.exp-inv-total td,
+.exp-inv-net td {
+  font-weight: 700;
+}
+
+.exp-inv-line {
+  border-top: 1px solid #111;
+  height: 0;
+  margin: 0.15rem 0;
+}
+
+.exp-inv-words {
+  margin: 0.35rem 0;
+}
+
+.exp-inv-transport {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.5rem;
+  margin: 0.35rem 0 0.5rem;
+}
+
+.exp-inv-foot {
+  display: grid;
+  grid-template-columns: 1.4fr 0.8fr;
+  gap: 1rem;
+  margin-top: 0.4rem;
+}
+
+.exp-inv-sign {
+  text-align: right;
+}
+
+.exp-inv-auth {
+  margin-top: 2.2rem;
 }
 
 .sale-bill-print-doc-banner {

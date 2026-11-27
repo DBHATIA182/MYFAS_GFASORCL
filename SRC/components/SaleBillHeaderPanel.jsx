@@ -35,6 +35,8 @@ export default function SaleBillHeaderPanel({
   focusChain,
   setHeader,
   resolveParty,
+  onPartyEntered,
+  onAskInvoice,
   resolveBroker,
   resolveDelv,
   openHelp,
@@ -52,6 +54,9 @@ export default function SaleBillHeaderPanel({
   dateEditable,
   fmtAmt,
   fmtWgt,
+  isReturn = false,
+  isExport = false,
+  isExportReturn = false,
 }) {
   const docNoEditable = !docNoLocked && !busy;
   const billDateEditable = dateEditable != null ? dateEditable : docNoEditable;
@@ -176,7 +181,12 @@ export default function SaleBillHeaderPanel({
               disabled={!editable}
               ref={(el) => focusChain.register('hdr-code', el)}
               onChange={(e) => setHeader((h) => ({ ...h, code: e.target.value.toUpperCase() }))}
-              onBlur={() => header.code && resolveParty(header.code.trim())}
+              onBlur={() => {
+                const code = header.code.trim();
+                if (!code) return;
+                if (onPartyEntered) onPartyEntered(code);
+                else resolveParty(code);
+              }}
               onKeyDown={(e) => {
                 hdrF1('party', 'hdr-code')(e);
                 if (!e.defaultPrevented) focusChain.onEnter('hdr-code')(e);
@@ -201,6 +211,100 @@ export default function SaleBillHeaderPanel({
           <Ro value={header.cur_bal} />
         </Cell>
       </div>
+
+      {isExport ? (
+        <div className="pb-mock-header__row pb-mock-header__row--r3">
+          <Cell label={isExportReturn ? 'Exp.Bill No' : 'Ship.Bill No'}>
+            <span className="pb-mock-inline">
+              <input
+                className="form-input pb-mock-inp"
+                value={header.sb_no || ''}
+                disabled={!editable}
+                inputMode="numeric"
+                ref={(el) => focusChain.register('hdr-sbno', el)}
+                onChange={(e) => setHeader((h) => ({ ...h, sb_no: e.target.value.replace(/\D/g, '') }))}
+                onKeyDown={(e) => focusChain.onEnter('hdr-sbno')(e)}
+              />
+              {onAskInvoice ? (
+                <HelpBtn onClick={onAskInvoice} title="Export invoices for this party" />
+              ) : null}
+            </span>
+          </Cell>
+          <Cell label="Type">
+            <input
+              className="form-input pb-mock-inp"
+              value={header.sb_type || ''}
+              disabled={!editable}
+              maxLength={1}
+              ref={(el) => focusChain.register('hdr-sbtype', el)}
+              onChange={(e) => setHeader((h) => ({ ...h, sb_type: e.target.value.toUpperCase().slice(0, 1) }))}
+              onKeyDown={(e) => focusChain.onEnter('hdr-sbtype')(e)}
+            />
+          </Cell>
+          <Cell label={isExportReturn ? 'Exp.Bill Date' : 'Ship.Bill Date'}>
+            <VoucherDmyDateInput
+              className="form-input pb-mock-inp"
+              valueYmd={header.sb_date || ''}
+              minYmd={fyMinYmd}
+              maxYmd={fyMaxYmd}
+              disabled={!editable}
+              inputRef={(el) => focusChain.register('hdr-sbdt', el)}
+              onChangeYmd={(v) => setHeader((h) => ({ ...h, sb_date: v }))}
+              onKeyDown={focusChain.onEnter('hdr-sbdt')}
+            />
+          </Cell>
+          <Cell label="Conv Rate">
+            <input
+              className="form-input pb-mock-inp"
+              value={header.conv_rate || ''}
+              disabled={!editable}
+              inputMode="decimal"
+              ref={(el) => focusChain.register('hdr-conv', el)}
+              onChange={(e) => setHeader((h) => ({ ...h, conv_rate: e.target.value.replace(/[^\d.]/g, '') }))}
+              onKeyDown={(e) => focusChain.onEnter('hdr-conv')(e)}
+            />
+          </Cell>
+        </div>
+      ) : null}
+
+      {isReturn ? (
+        <div className="pb-mock-header__row pb-mock-header__row--r3">
+          <Cell label="Sale Bill No">
+            <input
+              className="form-input pb-mock-inp"
+              value={header.sb_no || ''}
+              disabled={!editable}
+              inputMode="numeric"
+              ref={(el) => focusChain.register('hdr-sbno', el)}
+              onChange={(e) => setHeader((h) => ({ ...h, sb_no: e.target.value.replace(/\D/g, '') }))}
+              onKeyDown={(e) => focusChain.onEnter('hdr-sbno')(e)}
+            />
+          </Cell>
+          <Cell label="Type">
+            <input
+              className="form-input pb-mock-inp"
+              value={header.sb_type || ''}
+              disabled={!editable}
+              maxLength={1}
+              ref={(el) => focusChain.register('hdr-sbtype', el)}
+              onChange={(e) => setHeader((h) => ({ ...h, sb_type: e.target.value.toUpperCase().slice(0, 1) }))}
+              onKeyDown={(e) => focusChain.onEnter('hdr-sbtype')(e)}
+            />
+          </Cell>
+          <Cell label="Sale Bill Date">
+            <VoucherDmyDateInput
+              className="form-input pb-mock-inp"
+              valueYmd={header.sb_date || ''}
+              minYmd={fyMinYmd}
+              maxYmd={fyMaxYmd}
+              disabled={!editable}
+              inputRef={(el) => focusChain.register('hdr-sbdt', el)}
+              onChangeYmd={(v) => setHeader((h) => ({ ...h, sb_date: v }))}
+              onKeyDown={focusChain.onEnter('hdr-sbdt')}
+            />
+          </Cell>
+        </div>
+      ) : null}
 
       <div className="pb-mock-header__row pb-mock-header__row--r3">
         <Cell label="Broker">

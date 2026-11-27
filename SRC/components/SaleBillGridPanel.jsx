@@ -1,4 +1,6 @@
 import React from 'react';
+import VoucherDmyDateInput from './VoucherDmyDateInput';
+import { isKiranaExp } from '../utils/saleBillCalc';
 
 const BKH_OPTIONS = ['B', 'K', 'H'];
 
@@ -58,6 +60,17 @@ export const SALE_GRID_COLUMNS = [
   { key: 'sup_date', colName: 'SUP_DATE', label: 'SupDate', sNo: 49 },
   { key: 'dis_per', colName: 'DIS_PER', label: 'Dis%', sNo: 50 },
   { key: 'dis_amt', colName: 'DIS_AMT', label: 'DisAmt', sNo: 51 },
+  { key: 'bard_per', colName: 'BARD_PER', label: 'Bard%', sNo: 51.1, kirana: true },
+  { key: 'bard_amt', colName: 'BARD_AMT', label: 'BardAmt', sNo: 51.2, kirana: true },
+  { key: 'lab_per', colName: 'LAB_PER', label: 'Lab%', sNo: 51.3, kirana: true },
+  { key: 'lab_amt', colName: 'LAB_AMT', label: 'LabAmt', sNo: 51.4, kirana: true },
+  { key: 'fgt_amt', colName: 'FGT_AMT', label: 'FgtAmt', sNo: 51.5, kirana: true },
+  { key: 'ins_amt', colName: 'INS_AMT', label: 'InsAmt', sNo: 51.55, kirana: true },
+  { key: 'oth_amt', colName: 'OTH_AMT', label: 'OthAmt', sNo: 51.6, kirana: true },
+  { key: 'm_arh_per', colName: 'M_ARH_PER', label: 'Arh%', sNo: 51.7, kirana: true },
+  { key: 'm_arh_amt', colName: 'M_ARH_AMT', label: 'ArhAmt', sNo: 51.8, kirana: true },
+  { key: 'm_dharmada_per', colName: 'M_DHARMADA_PER', label: 'Dharmada%', sNo: 51.9, kirana: true },
+  { key: 'm_dharmada_amt', colName: 'M_DHARMADA_AMT', label: 'DharmadaAmt', sNo: 51.91, kirana: true },
   { key: 'cgst_per', colName: 'CGST_PER', label: 'Cgst%', sNo: 52 },
   { key: 'cgst_amt', colName: 'CGST_AMT', label: 'CgstAmt', sNo: 52.1, companionOf: 'CGST_PER' },
   { key: 'sgst_per', colName: 'SGST_PER', label: 'Sgst%', sNo: 53 },
@@ -83,13 +96,36 @@ const DEFAULT_VISIBLE = SALE_GRID_COLUMNS.filter(
  * HIDE_COL='Y' → hide, else show. Order by S_NO.
  * @param {Array|{hidden?:Set}|Set} gridColumnsOrHidden — prefer grid_columns rows from context
  */
-export function getVisibleSaleGridColumns(gridColumnsOrHidden) {
+function applyKiranaGridColumns(visible, opts = {}) {
+  const kiranaOn = opts.kiranaExp === true || isKiranaExp(opts.ctx || opts);
+  const kiranaCols = SALE_GRID_COLUMNS.filter((c) => c.kirana);
+  if (!kiranaOn) {
+    return visible.filter((c) => !c.kirana);
+  }
+  const rest = visible.filter((c) => !c.kirana);
+  const seen = new Set(rest.map((c) => c.key));
+  const toInsert = kiranaCols.filter((c) => !seen.has(c.key));
+  const disIdx = rest.findIndex((c) => c.key === 'dis_amt' || c.colName === 'DIS_AMT');
+  const gstIdx = rest.findIndex((c) => c.key === 'cgst_per' || c.colName === 'CGST_PER');
+  const insertAt = disIdx >= 0 ? disIdx + 1 : gstIdx;
+  if (insertAt >= 0) rest.splice(insertAt, 0, ...toInsert);
+  else rest.push(...toInsert);
+  return rest;
+}
+
+export function getVisibleSaleGridColumns(gridColumnsOrHidden, opts = {}) {
   // Legacy: Set of hidden col names
   if (gridColumnsOrHidden instanceof Set) {
-    return SALE_GRID_COLUMNS.filter((c) => c.always || !gridColumnsOrHidden.has(c.colName));
+    return applyKiranaGridColumns(
+      SALE_GRID_COLUMNS.filter((c) => c.always || !gridColumnsOrHidden.has(c.colName)),
+      opts
+    );
   }
   if (gridColumnsOrHidden && gridColumnsOrHidden.hidden instanceof Set) {
-    return SALE_GRID_COLUMNS.filter((c) => c.always || !gridColumnsOrHidden.hidden.has(c.colName));
+    return applyKiranaGridColumns(
+      SALE_GRID_COLUMNS.filter((c) => c.always || !gridColumnsOrHidden.hidden.has(c.colName)),
+      opts
+    );
   }
 
   const rows = Array.isArray(gridColumnsOrHidden) ? gridColumnsOrHidden : [];
@@ -103,7 +139,7 @@ export function getVisibleSaleGridColumns(gridColumnsOrHidden) {
     cfg.push({ fName, sNo, hide });
   }
 
-  if (!cfg.length) return DEFAULT_VISIBLE;
+  if (!cfg.length) return applyKiranaGridColumns(DEFAULT_VISIBLE, opts);
 
   cfg.sort((a, b) => a.sNo - b.sNo || a.fName.localeCompare(b.fName));
 
@@ -133,10 +169,11 @@ export function getVisibleSaleGridColumns(gridColumnsOrHidden) {
   if (shownNames.has('ITEM_CODE')) pushCol(COL_BY_NAME.get('ITEM_NAME'));
   if (shownNames.has('SUP_CODE')) pushCol(COL_BY_NAME.get('SNAME'));
 
-  // Stable display order by sNo
+  // Stable display order by sNo, then Kirana columns after DIS_AMT when G_KIRANA_EXP='Y'
   visible.sort((a, b) => (a.sNo ?? 99) - (b.sNo ?? 99));
+  const withKirana = applyKiranaGridColumns(visible, opts);
 
-  return visible.length ? visible : DEFAULT_VISIBLE;
+  return withKirana.length ? withKirana : applyKiranaGridColumns(DEFAULT_VISIBLE, opts);
 }
 
 function numInput(onChange) {
@@ -201,12 +238,13 @@ const HELP_KIND_BY_COL = {
   sup_code: 'sup',
   marka: 'marka',
   dane: 'dane',
+  cost_code: 'cost',
 };
 
 const READONLY_KEYS = new Set(['item_name', 'sname']);
 
 /** Renders one grid cell for a given column key — F1 kinds (item/lot/sup/god/so/ch) get a help button. */
-function GridCell({ col, ln, editable, focusChain, updateLine, handleGridF1, openGridHelp }) {
+function GridCell({ col, ln, editable, focusChain, updateLine, checkLineStockOnBlur, handleGridF1, openGridHelp }) {
   const key = col.key;
   const focusKey = `ln-${ln.key}-${key}`;
   const helpKind = HELP_KIND_BY_COL[key];
@@ -235,7 +273,7 @@ function GridCell({ col, ln, editable, focusChain, updateLine, handleGridF1, ope
     );
   }
   if (helpKind) {
-    const numeric = key === 'so_no' || key === 'ch_no' || key === 'lot' || key === 'b_no';
+    const numeric = key === 'so_no' || key === 'ch_no' || key === 'b_no';
     const isDane = key === 'dane';
     return (
       <td>
@@ -260,7 +298,21 @@ function GridCell({ col, ln, editable, focusChain, updateLine, handleGridF1, ope
       </td>
     );
   }
-  if (key === 'b_no' || key === 'cost_code' || key === 'bard_item_code' || key === 'sup_date' || key === 'item_cat') {
+  if (key === 'sup_date') {
+    return (
+      <td className="sb-col-supdate">
+        <VoucherDmyDateInput
+          className="form-input sb-supdate-input"
+          valueYmd={ln.sup_date || ''}
+          onChangeYmd={(ymd) => updateLine(ln.key, { sup_date: ymd })}
+          disabled={!editable}
+          inputRef={(el) => focusChain.register(focusKey, el)}
+          onKeyDown={focusChain.onEnter(focusKey)}
+        />
+      </td>
+    );
+  }
+  if (key === 'b_no' || key === 'bard_item_code' || key === 'item_cat') {
     return (
       <td>
         <LnCell
@@ -286,6 +338,7 @@ function GridCell({ col, ln, editable, focusChain, updateLine, handleGridF1, ope
         disabled={!editable}
         focusRef={(el) => focusChain.register(focusKey, el)}
         onChange={numInput((v) => updateLine(ln.key, { [key]: v }))}
+        onBlur={() => checkLineStockOnBlur?.(ln.key, key)}
         onKeyDown={(e) => {
           if (key === 'amount') handleGridF1(e, 'amt', ln.key);
           if (!e.defaultPrevented) focusChain.onEnter(focusKey)(e);
@@ -302,6 +355,7 @@ export default function SaleBillGridPanel({
   busy,
   focusChain,
   updateLine,
+  checkLineStockOnBlur,
   handleGridF1,
   openGridHelp,
   onAddLine,
@@ -312,7 +366,7 @@ export default function SaleBillGridPanel({
   return (
     <section className="pb-lines-section sb-lines-section">
       <p className="pb-lines-hint">
-        Grid 1 — columns from SALEFORM_GST (S_NO≠0, Hide=N) · F1: Item / Lot / Marka / Dane / Sup / God / So / Ch
+        Grid 1 — columns from SALEFORM_GST (S_NO≠0, Hide=N) · F1: Item / Lot / Marka / Dane / Sup / God / Cost / So / Ch
         {editable ? (
           <button type="button" className="btn btn-xs pb-add-line-btn" onClick={onAddLine} disabled={busy}>
             + Line
@@ -325,7 +379,9 @@ export default function SaleBillGridPanel({
             <tr>
               <th>Sno</th>
               {cols.map((c) => (
-                <th key={c.key}>{c.label}</th>
+                <th key={c.key} className={c.key === 'sup_date' ? 'sb-col-supdate' : undefined}>
+                  {c.label}
+                </th>
               ))}
             </tr>
           </thead>
@@ -341,6 +397,7 @@ export default function SaleBillGridPanel({
                     editable={editable}
                     focusChain={focusChain}
                     updateLine={updateLine}
+                    checkLineStockOnBlur={checkLineStockOnBlur}
                     handleGridF1={handleGridF1}
                     openGridHelp={openGridHelp}
                   />

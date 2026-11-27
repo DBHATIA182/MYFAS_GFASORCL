@@ -6,6 +6,7 @@ import VoucherItemHelpModal from './VoucherItemHelpModal';
 import ModuleRightsPanel from './ModuleRightsPanel';
 import SaleBillToolbar from './SaleBillToolbar';
 import SaleBillPrintModal from './SaleBillPrintModal';
+import PurchaseBillPostingModal from './PurchaseBillPostingModal';
 import SaleBillTabContent, { SaleBillTabBar, SB_TAB, getSbTabList } from './SaleBillTabContent';
 import { toInputDateString, toOracleDate, toOracleDateFromAny } from '../utils/dateFormat';
 import { createEnterFocusChain } from '../utils/enterFocusChain';
@@ -17,6 +18,8 @@ import {
 import {
   num,
   recalcLine,
+  applyVfpNegStockGuard,
+  VFP_NEG_STOCK_COL_KEYS,
   sumSaleGrid,
   applyItemmastToLine,
   applyDaneAmtCal,
@@ -32,11 +35,13 @@ import '../styles/voucherEntryForm.css';
 import '../styles/gfasToolbar.css';
 import '../styles/saleBillForm.css';
 
-const SALE_TYPE = 'SL';
-
 const GOD_HELP_COLUMNS = [
   { key: 'god_code', label: 'Code' },
   { key: 'god_name', label: 'Name' },
+];
+const COST_HELP_COLUMNS = [
+  { key: 'cost_code', label: 'Code' },
+  { key: 'cost_name', label: 'Name' },
 ];
 const SO_HELP_COLUMNS = [
   { key: 'so_no', label: 'So.No' },
@@ -115,6 +120,15 @@ async function getWithFallback(paths, params) {
   throw lastErr;
 }
 
+function sameLineKey(a, b) {
+  return a != null && b != null && String(a) === String(b);
+}
+
+function asLineText(v) {
+  if (v == null || v === '') return '';
+  return String(v).trim();
+}
+
 function emptyLine(key = 1, billDate = '') {
   return {
     key,
@@ -141,10 +155,16 @@ function emptyLine(key = 1, billDate = '') {
     b_wgt: '',
     unit_type: '',
     s_rate: '',
+    usd_rate: '',
+    usd_amt: '',
     rate: '',
     amount: '',
     comm_per: '',
     brok_per: '',
+    comm_cal: 1,
+    brok_cal: 1,
+    commission: '',
+    brokerage: '',
     dane: '',
     dane_wgt: '',
     dane_amt: '',
@@ -167,6 +187,17 @@ function emptyLine(key = 1, billDate = '') {
     s_exp3: '',
     dis_per: '',
     dis_amt: '',
+    bard_per: '',
+    bard_amt: '',
+    lab_per: '',
+    lab_amt: '',
+    fgt_amt: '',
+    ins_amt: '',
+    oth_amt: '',
+    m_arh_per: '',
+    m_arh_amt: '',
+    m_dharmada_per: '',
+    m_dharmada_amt: '',
     cgst_per: '',
     cgst_amt: '',
     sgst_per: '',
@@ -181,45 +212,56 @@ function emptyLine(key = 1, billDate = '') {
   };
 }
 
-function emptyOthExpFields() {
+function emptyOthExpFields(ctx = {}) {
   const o = {};
   for (let i = 1; i <= 10; i += 1) {
     o[`oth_exp${i}`] = '';
-    o[`oth_cd${i}`] = '';
+    // VFP sale_gst init: OTH_CD1–5 = G_OTH_CD1–5; 6–10 blank
+    o[`oth_cd${i}`] =
+      i <= 5
+        ? String(ctx[`G_OTH_CD${i}`] ?? ctx[`oth_cd${i}`] ?? '').trim().toUpperCase()
+        : '';
   }
   return o;
 }
 
 function emptyFooter(ctx = {}) {
+  const code = (...vals) => {
+    for (const v of vals) {
+      const s = String(v ?? '').trim().toUpperCase();
+      if (s && s !== '0') return s;
+    }
+    return '';
+  };
   return {
     labour: '',
-    labour_code: ctx.G_LABCD || ctx.labour_code || '',
+    labour_code: code(ctx.G_LABCD, ctx.G_LAB_CODE, ctx.labour_code),
     freight: '',
-    freight_code: ctx.G_FGTCD || ctx.freight_code || '',
+    freight_code: code(ctx.G_FGTCD, ctx.G_FGT_CODE, ctx.freight_code),
     ins: '',
-    ins_code: ctx.G_INS_CODE || ctx.ins_code || '',
+    ins_code: code(ctx.G_INS_CODE, ctx.ins_code),
     comm_per: '',
     comm_amt: '',
-    comm_code: ctx.comm_code || '',
+    comm_code: code(ctx.G_COMM_CODE, ctx.comm_code),
     brok_per: '',
     brok_amt: '',
-    brok_code: ctx.G_DALALI_CODE || ctx.brok_code || '',
+    brok_code: code(ctx.G_DALALI_CODE, ctx.brok_code),
     arh_per: '',
     arh_amt: '',
-    arh_code: '',
-    ...emptyOthExpFields(),
+    arh_code: code(ctx.G_ARH_CODE, ctx.arh_code),
+    ...emptyOthExpFields(ctx),
     oth_exp: '',
-    oth_code: ctx.oth_code || '',
+    oth_code: code(ctx.G_OTH_CD1, ctx.oth_code),
     round_off: '',
-    dis_code: ctx.dis_code || '',
-    cgst_code: ctx.G_CGST_CODE || ctx.cgst_code || '',
-    sgst_code: ctx.G_SGST_CODE || ctx.sgst_code || '',
-    igst_code: ctx.G_IGST_CODE || ctx.igst_code || '',
+    dis_code: code(ctx.dis_code),
+    cgst_code: code(ctx.G_CGST_CODE, ctx.cgst_code),
+    sgst_code: code(ctx.G_SGST_CODE, ctx.sgst_code),
+    igst_code: code(ctx.G_IGST_CODE, ctx.igst_code),
     tds_on_amt: '',
     tds_on_manual: false,
     tds_per: '',
     tds_amt: '',
-    tds_code: ctx.G_TDS_CODE || ctx.tds_code || '',
+    tds_code: code(ctx.G_TDS_CODE, ctx.tds_code),
     rl_type: '',
     dane_code: '',
     p_code1: '',
@@ -268,11 +310,14 @@ function emptyFooter(ctx = {}) {
   };
 }
 
-function emptyHeader(billDate = '') {
+function emptyHeader(billDate = '', docType = 'SL') {
+  const kind = String(docType).trim().toUpperCase();
+  const isExport = kind === 'SE' || kind === 'ER';
   return {
     bill_date: billDate,
     bill_no: '',
-    b_type: 'N',
+    b_type: isExport ? 'E' : 'N',
+    conv_rate: '',
     v_date: billDate,
     due: '',
     int_type: '',
@@ -292,6 +337,9 @@ function emptyHeader(billDate = '') {
     truck: '',
     form: '',
     remarks: '',
+    sb_no: '',
+    sb_date: '',
+    sb_type: '',
   };
 }
 
@@ -315,7 +363,15 @@ function visibleOthExpFromCtx(ctx) {
   return Array.from({ length: 10 }, (_, i) => i + 1).filter((n) => !hide.has(n));
 }
 
-export default function SaleBillEntryForm({ apiBase, formData, userName, onBack, onOpenChecklist }) {
+export default function SaleBillEntryForm({ apiBase, formData, userName, onBack, onOpenChecklist, saleDocType = 'SL' }) {
+  const rawDocType = String(saleDocType).trim().toUpperCase();
+  const docType = rawDocType === 'CN' || rawDocType === 'SE' || rawDocType === 'ER' ? rawDocType : 'SL';
+  const isReturn = docType === 'CN';
+  const isExportReturn = docType === 'ER';
+  const isExport = docType === 'SE' || isExportReturn;
+  const defaultBt = isExport ? 'E' : 'N';
+  const docLabel = isExportReturn ? 'Export sale return' : isReturn ? 'Sale return' : isExport ? 'Export sale' : 'Sale bill';
+  const docTitle = isExportReturn ? 'Export Sale Return' : isReturn ? 'Sale Return' : isExport ? 'Export Sale' : 'Sale Bill';
   const compCode = formData?.comp_code ?? formData?.COMP_CODE;
   const compUid = formData?.comp_uid ?? formData?.COMP_UID;
   const compYear = formData?.comp_year ?? formData?.COMP_YEAR ?? 0;
@@ -331,13 +387,14 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
   const focusChain = useMemo(() => createEnterFocusChain(), []);
 
   const [mode, setMode] = useState('view');
-  const [header, setHeader] = useState(() => emptyHeader(defaultDocDate));
+  const [header, setHeader] = useState(() => emptyHeader(defaultDocDate, docType));
   const [footer, setFooter] = useState(() => emptyFooter());
   const [lines, setLines] = useState(() => [emptyLine(1, defaultDocDate), emptyLine(2, defaultDocDate)]);
   const [ctx, setCtx] = useState({ wgt_kq: 'W', sale_cal: 'W', grid_columns: [] });
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   const [parties, setParties] = useState([]);
+  const [accounts, setAccounts] = useState([]);
   const [brokers, setBrokers] = useState([]);
   const [items, setItems] = useState([]);
   const [godowns, setGodowns] = useState([]);
@@ -351,15 +408,29 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
   const [itemHelpLine, setItemHelpLine] = useState(null);
   const [supHelpLine, setSupHelpLine] = useState(null);
   const [godHelpLine, setGodHelpLine] = useState(null);
+  const [costHelp, setCostHelp] = useState({ open: false, line: null, rows: [], loading: false, error: '' });
   const [markaHelpLine, setMarkaHelpLine] = useState(null);
   const [daneHelp, setDaneHelp] = useState({ open: false, line: null, rows: [], loading: false, error: '' });
   const [soHelp, setSoHelp] = useState({ open: false, line: null, rows: [], loading: false, error: '' });
   const [chHelp, setChHelp] = useState({ open: false, line: null, rows: [], loading: false, error: '' });
-  const [lotHelp, setLotHelp] = useState({ open: false, line: null, rows: [], loading: false, error: '' });
+  const [lotHelp, setLotHelp] = useState({
+    open: false,
+    line: null,
+    rows: [],
+    loading: false,
+    error: '',
+    item_code: '',
+    allItems: false,
+  });
+  const [lotItemHelpOpen, setLotItemHelpOpen] = useState(false);
+  const lotHelpOptsRef = useRef({ line: null, item_code: '', allItems: false });
+  const costHelpRowsRef = useRef([]);
   const [billListOpen, setBillListOpen] = useState(false);
+  const [invAsk, setInvAsk] = useState({ open: false, rows: [], loading: false, error: '', picked: {} });
   const [billListRows, setBillListRows] = useState([]);
   const [billListLoading, setBillListLoading] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  const [postingOpen, setPostingOpen] = useState(false);
   const [activeTab, setActiveTab] = useState(SB_TAB.HEADER);
   const [uiLocked, setUiLocked] = useState(false);
 
@@ -381,13 +452,48 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
   const dateEditable = !busy && !uiLocked && mode !== 'edit';
   const sbTabs = useMemo(() => getSbTabList(), []);
 
-  const visibleColumns = useMemo(
-    () => getVisibleSaleGridColumns(ctx?.grid_columns || []),
-    [ctx?.grid_columns]
-  );
+  const visibleColumns = useMemo(() => {
+    const cols = getVisibleSaleGridColumns(ctx?.grid_columns || [], { ctx });
+    if (!isExport) return cols;
+    const withoutUsd = cols.filter((c) => c.key !== 'usd_rate' && c.key !== 'usd_amt');
+    const rateIdx = withoutUsd.findIndex((c) => c.key === 'rate');
+    const at = rateIdx >= 0 ? rateIdx : withoutUsd.length;
+    withoutUsd.splice(at, 0, { key: 'usd_rate', colName: 'USD_RATE', label: 'Usd Rate', sNo: 16.5 }, { key: 'usd_amt', colName: 'USD_AMT', label: 'Usd Amt', sNo: 16.6 });
+    return withoutUsd;
+  }, [ctx, isExport]);
   const visibleOthExp = useMemo(() => visibleOthExpFromCtx(ctx), [ctx]);
 
-  const totals = useMemo(() => sumSaleGrid(lines, footer, ctx), [lines, footer, ctx]);
+  useEffect(() => {
+    if (!isExport || !editable) return;
+    const conv = num(header.conv_rate);
+    if (!conv) return;
+    setLines((prev) => {
+      let changed = false;
+      const next = prev.map((ln) => {
+        const usd = num(ln.usd_rate);
+        if (!usd) return ln;
+        if (mode !== 'new' && num(ln.rate)) return ln;
+        const rate = String(Math.round(usd * conv * 100) / 100);
+        if (String(ln.rate ?? '') === rate) return ln;
+        changed = true;
+        return recalcLine({ ...ln, rate }, { ...ctx, mode }, { mode, skipStockCheck: true });
+      });
+      return changed ? next : prev;
+    });
+  }, [ctx, editable, header.conv_rate, isExport, mode]);
+
+  const totals = useMemo(
+    () =>
+      sumSaleGrid(lines, footer, {
+        ...ctx,
+        bk_code: header.b_code,
+        b_code: header.b_code,
+        brok_trf: ctx.brok_trf ?? ctx.G_BROK_TRF,
+        self_dalal_code: ctx.self_dalal_code ?? ctx.G_SELF_DALAL_CODE,
+        arhat_type: ctx.arhat_type ?? ctx.G_ARHAT_TYPE,
+      }),
+    [lines, footer, ctx, header.b_code]
+  );
 
   const godownHelpRows = useMemo(
     () =>
@@ -456,11 +562,13 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
     setItemHelpLine(null);
     setSupHelpLine(null);
     setGodHelpLine(null);
+    setCostHelp((s) => ({ ...s, open: false }));
     setMarkaHelpLine(null);
     setDaneHelp((s) => ({ ...s, open: false }));
     setSoHelp((s) => ({ ...s, open: false }));
     setChHelp((s) => ({ ...s, open: false }));
     setLotHelp((s) => ({ ...s, open: false }));
+    setLotItemHelpOpen(false);
   }, []);
 
   const loadLookups = useCallback(async () => {
@@ -473,6 +581,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
     }
     setPermLoading(true);
     setPermErr('');
+    costHelpRowsRef.current = [];
     try {
       const permRes = await getWithFallback(
         [
@@ -491,7 +600,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         return;
       }
       const params = { comp_code: compCode, comp_uid: compUid };
-      const [ctxRes, itemsRes, partyRes, brokerRes, godRes, lookupRes, daneRes] = await Promise.all([
+      const [ctxRes, itemsRes, partyRes, brokerRes, godRes, lookupRes, daneRes, acRes] = await Promise.all([
         getWithFallback([`${apiBase}/api/sale-bill-entry/context`], params),
         axios.get(`${apiBase}/api/salelist-items`, { params }),
         axios.get(`${apiBase}/api/salelist-parties`, { params }),
@@ -499,19 +608,30 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         axios.get(`${apiBase}/api/purchaselist-godowns`, { params }),
         axios.get(`${apiBase}/api/sale-bill-lookups`, { params }).catch(() => ({ data: null })),
         axios.get(`${apiBase}/api/sale-bill-entry/dane-help`, { params }).catch(() => ({ data: [] })),
+        axios
+          .get(`${apiBase}/api/master-accounts`, { params: { ...params, sort: 'name_city' } })
+          .catch(() => axios.get(`${apiBase}/api/accounts`, { params }).catch(() => ({ data: [] }))),
       ]);
       const c = ctxRes.data || {};
       const wgtRaw = String(c.wgt_kq ?? c.G_WGTKQ ?? 'K').trim().toUpperCase().slice(0, 1) || 'K';
+      const kiranaExp = String(c.kirana_exp ?? c.G_KIRANA_EXP ?? 'N')
+        .trim()
+        .toUpperCase()
+        .startsWith('Y')
+        ? 'Y'
+        : 'N';
       setCtx({
+        ...c,
         wgt_kq: ['K', 'Q', 'X', 'W'].includes(wgtRaw) ? wgtRaw : 'K',
         sale_cal: String(c.sale_cal ?? c.G_SALE_CAL ?? 'W').trim().toUpperCase() === 'Q' ? 'Q' : 'W',
         neg_stock: String(c.neg_stock ?? c.G_NEG_STOCK ?? 'N').trim().toUpperCase() === 'Y' ? 'Y' : 'N',
         neg_stock_qw: String(c.neg_stock_qw ?? c.G_NEG_STOCK_QW ?? 'Q').trim().toUpperCase() === 'W' ? 'W' : 'Q',
         dane_less_paploo:
           String(c.dane_less_paploo ?? c.G_DANE_LESS_PAPLOO ?? 'N').trim().toUpperCase() === 'Y' ? 'Y' : 'N',
+        kirana_exp: kiranaExp,
+        G_KIRANA_EXP: kiranaExp,
         grid_columns: Array.isArray(c.grid_columns) ? c.grid_columns : [],
         header_fields: Array.isArray(c.header_fields) ? c.header_fields : [],
-        ...c,
       });
       setFooter(emptyFooter(c));
       const lookupItems = Array.isArray(lookupRes.data?.items) ? lookupRes.data.items : [];
@@ -524,6 +644,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             .startsWith('C')
         )
       );
+      setAccounts(Array.isArray(acRes.data) ? acRes.data : acRes.data?.rows || []);
       setBrokers(brokerRes.data || []);
       setGodowns(godRes.data || []);
       const markaRows = Array.isArray(lookupRes.data?.markas) ? lookupRes.data.markas : [];
@@ -573,8 +694,12 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         cur_bal: h.cur_bal != null && h.cur_bal !== ''
           ? (Number.isFinite(curBal) ? curBal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(h.cur_bal))
           : '',
-        b_code: h.b_code || '',
+        b_code: String(h.bk_code || h.b_code || '').trim(),
         bk_name: h.bk_name || '',
+        sb_no: h.sb_no != null && Number(h.sb_no) !== 0 ? String(h.sb_no) : '',
+        sb_date: toInputDateString(h.sb_date) || '',
+        sb_type: String(h.sb_type || '').trim().toUpperCase().slice(0, 1),
+        conv_rate: h.conv_rate != null && Number(h.conv_rate) !== 0 ? String(h.conv_rate) : '',
         delv_code: h.delv_code || '',
         delv_name: h.delv_name || '',
         gr_no: h.gr_no || '',
@@ -619,7 +744,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
           const ev = h[`oth_exp${i}`] ?? h[`OTH_EXP${i}`];
           const cv = h[`oth_cd${i}`] ?? h[`OTH_CD${i}`];
           next[`oth_exp${i}`] = ev != null && ev !== '' ? String(ev) : '';
-          next[`oth_cd${i}`] = cv != null && cv !== '' ? String(cv) : '';
+          next[`oth_cd${i}`] = cv != null && String(cv).trim() !== '' ? String(cv).trim() : f[`oth_cd${i}`] || '';
         }
         const copyStr = (key, ...alts) => {
           for (const k of [key, ...alts]) {
@@ -677,19 +802,20 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         copyStr('rl_type', 'RL_TYPE');
         return next;
       });
-      const loaded = (data?.lines || []).map((ln, idx) => ({
+      const srcLines = Array.isArray(data?.lines) ? data.lines : [];
+      const loaded = srcLines.map((ln, idx) => ({
         key: idx + 1,
         trn_no: ln.trn_no || idx + 1,
         so_no: ln.so_no ? String(ln.so_no) : '',
         ch_no: ln.ch_no ? String(ln.ch_no) : '',
         item_code: ln.item_code ? String(ln.item_code) : '',
         item_name: ln.item_name || '',
-        lot: ln.lot ? String(ln.lot) : '',
+        lot: asLineText(ln.lot),
         status: ln.status || 'B',
-        b_no: ln.b_no ? String(ln.b_no) : '',
+        b_no: asLineText(ln.b_no),
         god_code: ln.god_code || '',
         god_name: ln.god_name || '',
-        sup_code: ln.sup_code || '',
+        sup_code: ln.sup_code || ln.s_code || '',
         sname: ln.sname || '',
         marka: ln.marka || '',
         qnty: ln.qnty != null && ln.qnty !== '' ? String(ln.qnty) : '',
@@ -699,10 +825,16 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         weight: ln.weight != null && ln.weight !== '' ? String(ln.weight) : '',
         weight_manual: true,
         s_rate: ln.s_rate != null && ln.s_rate !== '' ? String(ln.s_rate) : '',
+        usd_rate: ln.usd_rate != null && ln.usd_rate !== '' && Number(ln.usd_rate) !== 0 ? String(ln.usd_rate) : '',
+        usd_amt: ln.usd_amt != null && ln.usd_amt !== '' && Number(ln.usd_amt) !== 0 ? String(ln.usd_amt) : '',
         rate: ln.rate != null && ln.rate !== '' ? String(ln.rate) : '',
         amount: ln.amount != null && ln.amount !== '' ? String(ln.amount) : '',
         comm_per: ln.comm_per != null && ln.comm_per !== '' ? String(ln.comm_per) : '',
         brok_per: ln.brok_per != null && ln.brok_per !== '' ? String(ln.brok_per) : '',
+        comm_cal: Number(ln.comm_cal ?? 1) || 1,
+        brok_cal: Number(ln.brok_cal ?? 1) || 1,
+        commission: ln.commission != null && ln.commission !== '' ? String(ln.commission) : '',
+        brokerage: ln.brokerage != null && ln.brokerage !== '' ? String(ln.brokerage) : '',
         dane: ln.dane != null && ln.dane !== '' ? String(ln.dane) : '',
         dane_wgt: ln.dane_wgt != null && ln.dane_wgt !== '' ? String(ln.dane_wgt) : '',
         dane_amt: ln.dane_amt != null && ln.dane_amt !== '' ? String(ln.dane_amt) : '',
@@ -721,6 +853,17 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         e_damt: ln.e_damt != null && ln.e_damt !== '' ? String(ln.e_damt) : '',
         dis_per: ln.dis_per != null && ln.dis_per !== '' ? String(ln.dis_per) : '',
         dis_amt: ln.dis_amt != null && ln.dis_amt !== '' ? String(ln.dis_amt) : '',
+        bard_per: ln.bard_per != null && ln.bard_per !== '' ? String(ln.bard_per) : '',
+        bard_amt: ln.bard_amt != null && ln.bard_amt !== '' ? String(ln.bard_amt) : '',
+        lab_per: ln.lab_per != null && ln.lab_per !== '' ? String(ln.lab_per) : '',
+        lab_amt: ln.lab_amt != null && ln.lab_amt !== '' ? String(ln.lab_amt) : '',
+        fgt_amt: ln.fgt_amt != null && ln.fgt_amt !== '' ? String(ln.fgt_amt) : '',
+        ins_amt: ln.ins_amt != null && ln.ins_amt !== '' ? String(ln.ins_amt) : '',
+        oth_amt: ln.oth_amt != null && ln.oth_amt !== '' ? String(ln.oth_amt) : '',
+        m_arh_per: ln.m_arh_per != null && ln.m_arh_per !== '' ? String(ln.m_arh_per) : '',
+        m_arh_amt: ln.m_arh_amt != null && ln.m_arh_amt !== '' ? String(ln.m_arh_amt) : '',
+        m_dharmada_per: ln.m_dharmada_per != null && ln.m_dharmada_per !== '' ? String(ln.m_dharmada_per) : '',
+        m_dharmada_amt: ln.m_dharmada_amt != null && ln.m_dharmada_amt !== '' ? String(ln.m_dharmada_amt) : '',
         cgst_per: ln.cgst_per != null && ln.cgst_per !== '' ? String(ln.cgst_per) : '',
         cgst_amt: ln.cgst_amt != null && ln.cgst_amt !== '' ? String(ln.cgst_amt) : '',
         sgst_per: ln.sgst_per != null && ln.sgst_per !== '' ? String(ln.sgst_per) : '',
@@ -754,7 +897,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         try {
           const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry/next-no`], {
             ...apiParams,
-            type: SALE_TYPE,
+            type: docType,
             b_type: bType,
           });
           no = String(data.next_no || '').trim();
@@ -775,14 +918,14 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       try {
         const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry`], {
           ...apiParams,
-          type: SALE_TYPE,
+          type: docType,
           bill_no: no,
           b_type: bType,
           ...(oracleDt ? { bill_date: oracleDt } : {}),
         });
         lastBillLookupRef.current = lookupKey;
         applyLoaded(data);
-        setStatus(`Sale bill ${no} (${bType}) loaded — press Edit to modify or Delete to remove.`);
+        setStatus(`${docLabel} ${no} (${bType}) loaded — press Edit to modify or Delete to remove.`);
         return true;
       } catch (err) {
         lastBillLookupRef.current = lookupKey;
@@ -792,7 +935,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             try {
               const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry/next-no`], {
                 ...apiParams,
-                type: SALE_TYPE,
+                type: docType,
                 b_type: bType,
               });
               billNo = String(data.next_no || '');
@@ -806,7 +949,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             const bd = h.bill_date || defaultDocDate;
             setLines([emptyLine(1, bd), emptyLine(2, bd)]);
             return {
-              ...emptyHeader(bd),
+              ...emptyHeader(bd, docType),
               bill_date: bd,
               v_date: h.v_date || bd,
               bill_no: billNo,
@@ -846,13 +989,13 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       try {
         const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry`], {
           ...apiParams,
-          type: SALE_TYPE,
+          type: docType,
           bill_no: billNo,
           b_type: String(bType ?? header.b_type ?? 'N').trim().toUpperCase().slice(0, 1) || 'N',
           bill_date: toOracleDateFromAny(billDate || header.bill_date),
         });
         applyLoaded(data);
-        setStatus(`Sale bill ${billNo} loaded — press Edit to modify or Delete to remove.`);
+        setStatus(`${docLabel} ${billNo} loaded — press Edit to modify or Delete to remove.`);
       } catch (err) {
         setStatus(err.response?.data?.error || err.message || 'Load failed.');
       } finally {
@@ -868,13 +1011,13 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
     setUiLocked(false);
     setStatus('Enter B.Type — Bill No will show last+1 for that type.');
     lastBillLookupRef.current = '';
-    setHeader(emptyHeader(defaultDocDate));
+    setHeader(emptyHeader(defaultDocDate, docType));
     setFooter(emptyFooter(ctx));
     setLines([emptyLine(1, defaultDocDate), emptyLine(2, defaultDocDate)]);
     lineKeyRef.current = 3;
     setActiveTab(SB_TAB.HEADER);
     window.setTimeout(() => focusChain.focusKey('hdr-btype'), 50);
-  }, [closeHelpModals, ctx, defaultDocDate, focusChain]);
+  }, [closeHelpModals, ctx, defaultDocDate, docType, focusChain]);
 
   const fetchNextNoForBType = useCallback(
     async (bType) => {
@@ -882,7 +1025,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       try {
         const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry/next-no`], {
           ...apiParams,
-          type: SALE_TYPE,
+          type: docType,
           b_type: bt,
         });
         return String(data.next_no ?? '');
@@ -928,9 +1071,9 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       e.preventDefault();
       e.stopPropagation();
       void (async () => {
-        const bt = String(header.b_type ?? 'N').trim().toUpperCase().slice(0, 1) || 'N';
+        const bt = String(header.b_type ?? defaultBt).trim().toUpperCase().slice(0, 1) || defaultBt;
         if (!String(header.b_type ?? '').trim()) {
-          setHeader((h) => ({ ...h, b_type: 'N' }));
+          setHeader((h) => ({ ...h, b_type: defaultBt }));
         }
         await applyNextNoForBType(bt);
         window.setTimeout(() => {
@@ -940,7 +1083,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         }, 30);
       })();
     },
-    [applyNextNoForBType, focusChain, header.b_type]
+    [applyNextNoForBType, defaultBt, focusChain, header.b_type]
   );
 
   const handleBillDateChange = useCallback((v) => {
@@ -1059,18 +1202,18 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
     if (header.bill_no) void loadBill(header.bill_no, header.bill_date);
     else {
       setMode('view');
-      setHeader(emptyHeader(defaultDocDate));
+      setHeader(emptyHeader(defaultDocDate, docType));
       setLines([emptyLine(1, defaultDocDate), emptyLine(2, defaultDocDate)]);
       setFooter(emptyFooter(ctx));
     }
     setStatus('Changes discarded.');
-  }, [closeHelpModals, ctx, defaultDocDate, header.bill_date, header.bill_no, loadBill]);
+  }, [closeHelpModals, ctx, defaultDocDate, docType, header.bill_date, header.bill_no, loadBill]);
 
   const updateLine = useCallback(
     (key, patch) => {
       setLines((prev) =>
         prev.map((ln) => {
-          if (ln.key !== key) return ln;
+          if (!sameLineKey(ln.key, key)) return ln;
           const prevLine = ln;
           let next = { ...ln, ...patch };
           if (patch.item_code != null) {
@@ -1081,7 +1224,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             } else {
               const row = items.find((it) => Number(it.ITEM_CODE ?? it.item_code) === ic);
               next = applyItemmastToLine(next, row, {
-                accounts: parties,
+                accounts,
                 partyLc: header.l_c,
                 mode,
               });
@@ -1098,6 +1241,40 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
           }
           if (Object.prototype.hasOwnProperty.call(patch, 'weight')) {
             next.weight_manual = String(patch.weight ?? '').trim() !== '';
+          }
+          if ((isReturn || isExportReturn) && Object.prototype.hasOwnProperty.call(patch, 'item_code')) {
+            next.sale_qnty = '';
+          }
+          if ((isReturn || isExportReturn) && num(next.sale_qnty) > 0 && num(next.qnty) > num(next.sale_qnty)) {
+            next.qnty = String(next.sale_qnty);
+            window.setTimeout(() => window.alert(`Qty cannot exceed sale qty ${next.sale_qnty}`), 0);
+          }
+          if (isExport) {
+            const usdTouched =
+              Object.prototype.hasOwnProperty.call(patch, 'usd_rate') ||
+              Object.prototype.hasOwnProperty.call(patch, 'qnty') ||
+              Object.prototype.hasOwnProperty.call(patch, 'weight') ||
+              Object.prototype.hasOwnProperty.call(patch, 'cal');
+            if (usdTouched) {
+              const usdRate = num(next.usd_rate);
+              const cal = Number(next.cal) || 1;
+              const usdAmt =
+                cal === 2
+                  ? num(next.qnty) * usdRate
+                  : cal === 3
+                    ? (num(next.weight) * usdRate) / 1000
+                    : num(next.weight) * usdRate;
+              if (usdRate) next.usd_amt = String(Math.round(usdAmt * 10000) / 10000);
+              const conv = num(header.conv_rate);
+              if (
+                Object.prototype.hasOwnProperty.call(patch, 'usd_rate') &&
+                usdRate &&
+                conv &&
+                (mode === 'new' || !num(ln.rate))
+              ) {
+                next.rate = String(Math.round(usdRate * conv * 100) / 100);
+              }
+            }
           }
           const qntyTouched = Object.prototype.hasOwnProperty.call(patch, 'qnty');
           const packingTouched = Object.prototype.hasOwnProperty.call(patch, 'packing');
@@ -1122,16 +1299,23 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             weightTouched,
             eDamtTouched,
             applyPacking,
+            skipStockCheck: true,
             onPackingApplied: (m) => {
               if (m === 'edit' && !packingWarned) {
                 packingWarned = true;
                 window.setTimeout(() => window.alert('CHECK THE WEIGHT PROPERLY'), 0);
               }
             },
-            onStockExceed: () => {
-              window.setTimeout(() => window.alert('Qty.Exceeding Current Stock'), 0);
-            },
           });
+
+          // Lot pick sets B_QTY/B_WGT — apply VFP MQ>MQ1 immediately (savebtn=new).
+          if (!isReturn && !isExportReturn && (Object.prototype.hasOwnProperty.call(patch, 'b_qty') || Object.prototype.hasOwnProperty.call(patch, 'b_wgt'))) {
+            const guarded = applyVfpNegStockGuard(nextLine, { ...ctx, mode }, { mode });
+            if (guarded.exceeded) {
+              window.setTimeout(() => window.alert('Qty.Exceeding Current Stock'), 0);
+            }
+            nextLine = guarded.line;
+          }
 
           // VFP DANEAMTCAL — on dane pick/change, or when qty/weight/status changes with dane set
           const daneTouched = Object.prototype.hasOwnProperty.call(patch, 'dane');
@@ -1174,7 +1358,75 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         })
       );
     },
-    [ctx, daneTypes, header.l_c, items, mode, parties]
+    [accounts, ctx, daneTypes, header.conv_rate, header.l_c, isExport, isExportReturn, isReturn, items, mode]
+  );
+
+  const applyLotPick = useCallback(
+    (row) => {
+      const lineKey = lotHelpOptsRef.current.line ?? lotHelp.line;
+      if (lineKey == null || !row) return;
+      updateLine(lineKey, {
+        item_code: String(row.item_code ?? ''),
+        item_name: String(row.item_name ?? '').trim(),
+        lot: asLineText(row.lot),
+        status: String(row.status ?? 'B').trim() || 'B',
+        b_no: asLineText(row.b_no),
+        god_code: String(row.god_code ?? '').trim(),
+        sup_code: String(row.sup_code ?? '').trim(),
+        sname: String(row.sup_name ?? '').trim(),
+        b_qty: row.b_qty != null && row.b_qty !== '' ? String(row.b_qty) : '',
+        b_wgt: row.b_wgt != null && row.b_wgt !== '' ? String(row.b_wgt) : '',
+        ...(num(row.mrp) ? { s_rate: String(row.mrp) } : {}),
+        ...(String(row.cost_code || '').trim()
+          ? { cost_code: String(row.cost_code).trim() }
+          : {}),
+        ...(toInputDateString(row.vr_date)
+          ? { sup_date: toInputDateString(row.vr_date) }
+          : header.bill_date
+            ? { sup_date: header.bill_date }
+            : {}),
+      });
+      setLotItemHelpOpen(false);
+      setLotHelp((s) => ({ ...s, open: false }));
+      restoreHelpFocus();
+    },
+    [header.bill_date, lotHelp.line, restoreHelpFocus, updateLine]
+  );
+
+  /** VFP AfterRowColChange NCOLINDEX 12–16 (+ qty): MQ>MQ1 on leave cell. */
+  const checkLineStockOnBlur = useCallback(
+    (lineKey, colKey) => {
+      if (!VFP_NEG_STOCK_COL_KEYS.includes(colKey)) return;
+      if (mode !== 'new') return;
+      if (isReturn || isExportReturn) {
+        if (colKey !== 'qnty') return;
+        setLines((prev) =>
+          prev.map((ln) => {
+            if (!sameLineKey(ln.key, lineKey)) return ln;
+            const cap = num(ln.sale_qnty);
+            if (!(cap > 0) || num(ln.qnty) <= cap) return ln;
+            window.setTimeout(() => window.alert(`Qty cannot exceed sale qty ${ln.sale_qnty}`), 0);
+            return recalcLine({ ...ln, qnty: String(ln.sale_qnty) }, { ...ctx, mode }, {
+              mode,
+              skipStockCheck: true,
+              qntyTouched: true,
+            });
+          })
+        );
+        return;
+      }
+      setLines((prev) =>
+        prev.map((ln) => {
+          if (!sameLineKey(ln.key, lineKey)) return ln;
+          const guarded = applyVfpNegStockGuard(ln, { ...ctx, mode }, { mode });
+          if (guarded.exceeded) {
+            window.setTimeout(() => window.alert('Qty.Exceeding Current Stock'), 0);
+          }
+          return guarded.line;
+        })
+      );
+    },
+    [ctx, isExportReturn, isReturn, mode]
   );
 
   const applyExpenseRecalc = useCallback(
@@ -1200,7 +1452,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       if (watch.every((k) => String(next[k] ?? '') === String(f[k] ?? ''))) return f;
       return next;
     });
-  }, [applyExpenseRecalc, totals.amount, totals.bill_amt]);
+  }, [applyExpenseRecalc, totals.amount, totals.bill_amt, totals.commission, totals.brokerage, totals.p_amt1, totals.p_amt2, totals.p_amt3, totals.p_amt5]);
 
   const resolveParty = useCallback(
     (code) => {
@@ -1289,26 +1541,42 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
   );
 
   const openLotHelp = useCallback(
-    async (lineKey) => {
+    async (lineKey, opts = {}) => {
       helpReturnFocusRef.current = `ln-${lineKey}-lot`;
-      const line = lines.find((l) => l.key === lineKey);
-      const itemCode = line?.item_code;
-      if (!itemCode) {
-        setStatus('Enter item code first.');
-        return;
-      }
-      setLotHelp({ open: true, line: lineKey, rows: [], loading: true, error: '' });
+      const line = lines.find((l) => sameLineKey(l.key, lineKey));
+      const allItems = opts.allItems === true;
+      const itemCode = allItems ? '' : String(opts.item_code ?? line?.item_code ?? '').trim();
+      lotHelpOptsRef.current = { line: lineKey, item_code: itemCode, allItems };
+      setLotItemHelpOpen(false);
+      setLotHelp({
+        open: true,
+        line: lineKey,
+        rows: [],
+        loading: true,
+        error: '',
+        item_code: itemCode,
+        allItems,
+      });
       try {
         const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry/lot-help`], {
           ...apiParams,
-          item_code: itemCode,
+          ...(itemCode ? { item_code: itemCode } : {}),
           bill_date: toOracleDateFromAny(header.bill_date) || undefined,
-          // VFP filters by line SUP_CODE when present
-          ...(String(line?.sup_code || '').trim()
+          // VFP filters by line SUP_CODE when present (skip when browsing all stock)
+          ...(!allItems && String(line?.sup_code || '').trim()
             ? { sup_code: String(line.sup_code).trim() }
             : {}),
         });
-        setLotHelp({ open: true, line: lineKey, rows: data || [], loading: false, error: '' });
+        const rows = Array.isArray(data) ? data : [];
+        setLotHelp({
+          open: true,
+          line: lineKey,
+          rows,
+          loading: false,
+          error: '',
+          item_code: itemCode,
+          allItems,
+        });
       } catch (err) {
         setLotHelp({
           open: true,
@@ -1316,11 +1584,19 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
           rows: [],
           loading: false,
           error: err.response?.data?.error || err.message || 'Lot help not available.',
+          item_code: itemCode,
+          allItems,
         });
       }
     },
     [apiBase, apiParams, header.bill_date, lines]
   );
+
+  const refreshLotHelpAll = useCallback(() => {
+    const lineKey = lotHelpOptsRef.current.line ?? lotHelp.line;
+    if (lineKey == null) return;
+    void openLotHelp(lineKey, { allItems: true });
+  }, [lotHelp.line, openLotHelp]);
 
   const openDaneHelp = useCallback(
     async (lineKey) => {
@@ -1343,6 +1619,47 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       }
     },
     [apiBase, apiParams, daneTypes]
+  );
+
+  const openCostHelp = useCallback(
+    async (lineKey) => {
+      helpReturnFocusRef.current = `ln-${lineKey}-cost_code`;
+      const cached = costHelpRowsRef.current;
+      if (cached.length) {
+        setCostHelp({ open: true, line: lineKey, rows: cached, loading: false, error: '' });
+        return;
+      }
+      setCostHelp({ open: true, line: lineKey, rows: [], loading: true, error: '' });
+      try {
+        const { data } = await getWithFallback(
+          [
+            `${apiBase}/api/sale-bill-entry/cost-help`,
+            `${apiBase}/api/voucher-entry/cost-help`,
+            `${apiBase}/api/cost-mast-list`,
+          ],
+          apiParams
+        );
+        const list = Array.isArray(data) ? data : data?.rows || [];
+        const rows = list
+          .map((c, idx) => {
+            const cost_code = String(c.COST_CODE ?? c.cost_code ?? '').trim();
+            const cost_name = String(c.COST_NAME ?? c.cost_name ?? '').trim();
+            return cost_code ? { _id: cost_code || String(idx), cost_code, cost_name } : null;
+          })
+          .filter(Boolean);
+        costHelpRowsRef.current = rows;
+        setCostHelp({ open: true, line: lineKey, rows, loading: false, error: '' });
+      } catch (err) {
+        setCostHelp({
+          open: true,
+          line: lineKey,
+          rows: [],
+          loading: false,
+          error: err.response?.data?.error || err.message || 'Cost centre help not available.',
+        });
+      }
+    },
+    [apiBase, apiParams]
   );
 
   const openGridHelp = useCallback(
@@ -1374,6 +1691,10 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         setGodHelpLine(lineKey);
         return;
       }
+      if (kind === 'cost') {
+        void openCostHelp(lineKey);
+        return;
+      }
       if (kind === 'marka') {
         helpReturnFocusRef.current = `ln-${lineKey}-marka`;
         setMarkaHelpLine(lineKey);
@@ -1383,7 +1704,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         void openDaneHelp(lineKey);
       }
     },
-    [openChHelp, openDaneHelp, openLotHelp, openSoHelp]
+    [openChHelp, openCostHelp, openDaneHelp, openLotHelp, openSoHelp]
   );
 
   const handleGridF1 = useCallback(
@@ -1399,13 +1720,113 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
     [openGridHelp, updateLine]
   );
 
+  const openExportInvoiceAsk = useCallback(
+    async (partyCode, { billNo, bType } = {}) => {
+      if (!isExportReturn || mode === 'view') return;
+      const code = String(partyCode || header.code || '').trim();
+      if (!code) {
+        setStatus('Enter party first.');
+        return;
+      }
+      setInvAsk({ open: true, rows: [], loading: true, error: '', picked: {} });
+      try {
+        const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry/export-invoices`], {
+          ...apiParams,
+          code,
+          ...(Number(billNo) > 0 ? { bill_no: billNo, b_type: bType || header.b_type || 'E' } : {}),
+        });
+        const rows = Array.isArray(data?.rows) ? data.rows : [];
+        setInvAsk({
+          open: true,
+          rows,
+          loading: false,
+          error: rows.length ? '' : 'No export sale invoice for this party.',
+          picked: {},
+        });
+      } catch (err) {
+        setInvAsk({
+          open: true,
+          rows: [],
+          loading: false,
+          error: err.response?.data?.error || err.message || 'Invoice list failed.',
+          picked: {},
+        });
+      }
+    },
+    [apiBase, apiParams, header.b_type, header.code, isExportReturn, mode]
+  );
+
+  const applyExportInvoiceLines = useCallback(
+    (chosen) => {
+      if (!chosen.length) {
+        setStatus('Mark Choose on the invoice lines to return.');
+        return;
+      }
+      const last = chosen[chosen.length - 1];
+      const conv = last.conv_rate != null && last.conv_rate !== '' ? String(last.conv_rate) : '';
+      setHeader((h) => ({
+        ...h,
+        sb_no: String(last.bill_no || ''),
+        sb_type: String(last.b_type || 'E').slice(0, 1),
+        sb_date: toInputDateString(last.bill_date) || h.sb_date,
+        b_code: last.bk_code || h.b_code,
+        bk_name: last.bk_name || h.bk_name,
+        conv_rate: conv || h.conv_rate,
+      }));
+      const billDate = header.bill_date || defaultDocDate;
+      const nextLines = chosen.map((row, i) => {
+        let ln = {
+          ...emptyLine(i + 1, toInputDateString(row.sup_date) || billDate),
+          item_code: row.item_code ? String(row.item_code) : '',
+          lot: row.lot != null ? String(row.lot) : '',
+          status: String(row.status || 'B').trim().slice(0, 1) || 'B',
+          b_no: row.b_no != null ? String(row.b_no) : '',
+          god_code: row.god_code || '',
+          sup_code: row.sup_code || '',
+          sname: row.sup_name || '',
+          marka: row.marka || '',
+          qnty: row.qnty != null ? String(row.qnty) : '',
+          packing: row.packing ? String(row.packing) : '',
+          weight: row.weight != null ? String(row.weight) : '',
+          weight_manual: true,
+          usd_rate: row.usd_rate != null ? String(row.usd_rate) : '',
+          usd_amt: row.usd_amt != null ? String(row.usd_amt) : '',
+          sale_qnty: row.qnty != null ? String(row.qnty) : '',
+          rate: row.rate != null ? String(row.rate) : '',
+          amount: row.amount != null ? String(row.amount) : '',
+          cost_code: row.cost_code || '',
+          so_no: row.so_no ? String(row.so_no) : '',
+          sup_date: toInputDateString(row.sup_date) || billDate,
+        };
+        const item = items.find((it) => Number(it.ITEM_CODE ?? it.item_code) === Number(row.item_code));
+        ln = applyItemmastToLine(ln, item, { accounts, partyLc: header.l_c, mode });
+        ln.qnty = row.qnty != null ? String(row.qnty) : ln.qnty;
+        ln.weight = row.weight != null ? String(row.weight) : ln.weight;
+        ln.weight_manual = true;
+        ln.usd_rate = row.usd_rate != null ? String(row.usd_rate) : ln.usd_rate;
+        ln.usd_amt = row.usd_amt != null ? String(row.usd_amt) : ln.usd_amt;
+        ln.rate = row.rate != null ? String(row.rate) : ln.rate;
+        ln.amount = row.amount != null ? String(row.amount) : ln.amount;
+        ln.sup_code = row.sup_code || ln.sup_code;
+        ln.sname = row.sup_name || ln.sname;
+        return recalcLine(ln, { ...ctx, mode }, { mode, skipStockCheck: true, weightTouched: true });
+      });
+      lineKeyRef.current = nextLines.length + 1;
+      setLines(nextLines);
+      setInvAsk({ open: false, rows: [], loading: false, error: '', picked: {} });
+      setActiveTab(SB_TAB.GRID1);
+      setStatus(`Export invoice ${last.bill_no} — ${nextLines.length} line(s) marked for return.`);
+    },
+    [accounts, ctx, defaultDocDate, header.bill_date, header.l_c, items, mode]
+  );
+
   const openBillList = useCallback(async () => {
     setBillListOpen(true);
     setBillListLoading(true);
     try {
       const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry/list`], {
         ...apiParams,
-        type: SALE_TYPE,
+        type: docType,
         b_type: String(header.b_type ?? 'N').trim().toUpperCase().slice(0, 1) || 'N',
       });
       setBillListRows(Array.isArray(data) ? data : data?.rows || []);
@@ -1434,7 +1855,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       setStatus('Party code is required.');
       return;
     }
-    const expCodeErr = validateSaleLedgerExpenseCodes({ footer, totals });
+    const expCodeErr = validateSaleLedgerExpenseCodes({ footer, totals, header });
     if (expCodeErr) {
       setStatus(expCodeErr);
       window.alert(expCodeErr);
@@ -1448,8 +1869,8 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       const payload = {
         ...apiParams,
         comp_year: compYear,
-        mode,
-        type: SALE_TYPE,
+        mode: mode === 'new' ? 'add' : mode,
+        type: docType,
         bill_date: toOracleDateFromAny(header.bill_date),
         bill_no: Number(header.bill_no) || 0,
         b_type: header.b_type,
@@ -1487,8 +1908,12 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         lines: lines.map((ln) => ({ ...ln, trn_no: ln.trn_no || ln.key })),
       };
       const { data } = await axios.post(`${apiBase}/api/sale-bill-entry`, payload, reqOpts);
-      applyLoaded(data);
-      window.alert(data.message || 'Saved.');
+      if (Array.isArray(data?.lines)) {
+        applyLoaded(data);
+      } else if (data?.bill_no) {
+        setHeader((h) => ({ ...h, bill_no: String(data.bill_no) }));
+      }
+      window.alert(data.message || `Saved. Bill No. ${data.bill_no || header.bill_no || ''}`);
       setMode('view');
       window.setTimeout(() => newBtnRef.current?.focus(), 80);
     } catch (err) {
@@ -1506,13 +1931,13 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       setStatus('Delete permission denied.');
       return;
     }
-    if (!window.confirm(`Delete Sale Bill No. ${header.bill_no}?`)) return;
+    if (!window.confirm(`Delete ${docTitle} No. ${header.bill_no}?`)) return;
     setBusy(true);
     try {
       const { data } = await axios.delete(`${apiBase}/api/sale-bill-entry`, {
         data: {
           ...apiParams,
-          type: SALE_TYPE,
+          type: docType,
           bill_no: header.bill_no,
           b_type: header.b_type,
           bill_date: toOracleDateFromAny(header.bill_date),
@@ -1522,7 +1947,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       window.alert(data.message || 'Deleted.');
       setUiLocked(false);
       lastBillLookupRef.current = '';
-      setHeader(emptyHeader(defaultDocDate));
+      setHeader(emptyHeader(defaultDocDate, docType));
       setLines([emptyLine(1, defaultDocDate), emptyLine(2, defaultDocDate)]);
       setFooter(emptyFooter(ctx));
       setMode('view');
@@ -1533,18 +1958,20 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
     } finally {
       setBusy(false);
     }
-  }, [apiBase, apiParams, ctx, defaultDocDate, focusChain, header.bill_date, header.bill_no, sbPerms?.canDelete]);
+  }, [apiBase, apiParams, ctx, defaultDocDate, docTitle, docType, focusChain, header.bill_date, header.bill_no, sbPerms?.canDelete]);
 
   const helpAccounts = useMemo(() => {
     if (helpField === 'party' || helpField === 'delv') return parties;
     if (helpField === 'broker') return brokers;
-    return parties;
-  }, [brokers, helpField, parties]);
+    // VFP F1_HELP('MASTER','NAME','CODE','CITY','','') — all accounts for Others / expenses
+    return accounts;
+  }, [accounts, brokers, helpField, parties]);
 
   const handleAccountHelpSelect = useCallback(
     (code) => {
       if (helpField === 'party') {
         resolveParty(code);
+        if (isExportReturn && mode !== 'view') void openExportInvoiceAsk(code);
         return;
       }
       if (helpField === 'broker') {
@@ -1561,7 +1988,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         else onFooter(field, code);
       }
     },
-    [helpField, onFooter, resolveBroker, resolveDelv, resolveParty]
+    [helpField, isExportReturn, mode, onFooter, openExportInvoiceAsk, resolveBroker, resolveDelv, resolveParty]
   );
 
   if (permLoading) {
@@ -1596,9 +2023,10 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             onClose={mode === 'edit' ? cancelEdit : onBack}
             onList={() => void openBillList()}
             onPrint={() => setPrintOpen(true)}
+            onPosting={() => setPostingOpen(true)}
             onChecklist={() => {
               if (typeof onOpenChecklist === 'function') onOpenChecklist();
-              else setStatus('Sale bill checklist is not linked from this screen.');
+              else setStatus(`${docLabel} checklist is not linked from this screen.`);
             }}
           />
           <ModuleRightsPanel variant="iconsOnly" perms={sbPerms} className="purchase-bill-form__perms" />
@@ -1628,6 +2056,22 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             focusChain={focusChain}
             setHeader={setHeader}
             resolveParty={resolveParty}
+            onPartyEntered={
+              isExportReturn && mode !== 'view'
+                ? (code) => {
+                    resolveParty(code);
+                    void openExportInvoiceAsk(code);
+                  }
+                : undefined
+            }
+            onAskInvoice={
+              isExportReturn && mode !== 'view'
+                ? () => {
+                    const no = Number(header.sb_no) || 0;
+                    void openExportInvoiceAsk(header.code, no > 0 ? { billNo: no, bType: header.sb_type || 'E' } : {});
+                  }
+                : undefined
+            }
             resolveBroker={resolveBroker}
             resolveDelv={resolveDelv}
             openHelp={openHelp}
@@ -1645,6 +2089,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             onAdvanceToGrid1={advanceToGrid1}
             dateEditable={dateEditable}
             updateLine={updateLine}
+            checkLineStockOnBlur={checkLineStockOnBlur}
             handleGridF1={handleGridF1}
             openGridHelp={openGridHelp}
             onAddLine={addLine}
@@ -1652,13 +2097,24 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             visibleOthExp={visibleOthExp}
             fmtAmt={fmtAmt}
             fmtWgt={fmtWgt}
+            isReturn={isReturn}
+            isExport={isExport}
+            isExportReturn={isExportReturn}
           />
         </div>
       </div>
 
       <VoucherAccountHelpModal
         open={!!helpField}
-        title={helpField === 'delv' ? 'Delivery party help (F1)' : 'Account help (F1)'}
+        title={
+          helpField === 'delv'
+            ? 'Delivery party help (F1)'
+            : helpField === 'party'
+              ? 'Party help (F1)'
+              : helpField === 'broker'
+                ? 'Broker help (F1)'
+                : 'Account help (F1)'
+        }
         accounts={helpAccounts}
         onSelect={handleAccountHelpSelect}
         onClose={closeAccountHelp}
@@ -1678,6 +2134,30 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         }}
         onClose={() => {
           setGodHelpLine(null);
+          restoreHelpFocus();
+        }}
+      />
+      <VoucherGridHelpModal
+        open={costHelp.open}
+        title="Cost centre help (F1)"
+        hint="Type to search · ↑↓ move · Enter pick · Esc close"
+        columns={COST_HELP_COLUMNS}
+        rows={costHelp.rows}
+        loading={costHelp.loading}
+        error={costHelp.error}
+        searchPlaceholder="Search cost code or name…"
+        onSelect={(row) => {
+          if (costHelp.line == null) return;
+          updateLine(costHelp.line, {
+            cost_code: String(row?.cost_code ?? row?.COST_CODE ?? '')
+              .trim()
+              .toUpperCase(),
+          });
+          setCostHelp((s) => ({ ...s, open: false }));
+          restoreHelpFocus();
+        }}
+        onClose={() => {
+          setCostHelp((s) => ({ ...s, open: false }));
           restoreHelpFocus();
         }}
       />
@@ -1726,46 +2206,83 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       />
       <VoucherGridHelpModal
         open={lotHelp.open}
-        title="Lothlp — Lot help (F1)"
-        hint="Type to search · ↑↓ move · Enter pick · Esc close"
+        title={lotHelp.allItems ? 'Lothlp — All stock (lot wise)' : 'Lothlp — Lot help (F1)'}
+        hint={
+          lotHelp.allItems
+            ? 'All items with lot balance · search item or pick a lot · Refresh reloads'
+            : lotHelp.item_code
+              ? `Item ${lotHelp.item_code} · if no stock, Refresh shows all lots · Item search to change item`
+              : 'Search an item or Refresh to load all lot-wise stock · Enter picks'
+        }
         panelClassName="voucher-help-modal__panel--lothlp"
         searchPlaceholder="Search B_no, SCODE, item, lot, remarks…"
         columns={LOT_HELP_COLUMNS}
         rows={lotHelp.rows}
         loading={lotHelp.loading}
         error={lotHelp.error}
-        onSelect={(row) => {
-          if (lotHelp.line == null) return;
-          // VFP REPLACE on pick: item, lot, status, b_no, sup, sname, god, msup, remarks, exp, s_rate/MRP
-          updateLine(lotHelp.line, {
-            item_code: String(row.item_code ?? ''),
-            item_name: String(row.item_name ?? '').trim(),
-            lot: String(row.lot ?? '').trim(),
-            status: String(row.status ?? 'B').trim() || 'B',
-            b_no: String(row.b_no ?? '').trim(),
-            god_code: String(row.god_code ?? '').trim(),
-            sup_code: String(row.sup_code ?? '').trim(),
-            sname: String(row.sup_name ?? '').trim(),
-            // Lot balance for VFP neg-stock check (B_QTY / B_WGT)
-            b_qty: row.b_qty != null && row.b_qty !== '' ? String(row.b_qty) : '',
-            b_wgt: row.b_wgt != null && row.b_wgt !== '' ? String(row.b_wgt) : '',
-            ...(num(row.mrp) ? { s_rate: String(row.mrp) } : {}),
-            ...(String(row.cost_code || '').trim()
-              ? { cost_code: String(row.cost_code).trim() }
-              : {}),
-            ...(toInputDateString(row.vr_date)
-              ? { sup_date: toInputDateString(row.vr_date) }
-              : header.bill_date
-                ? { sup_date: header.bill_date }
-                : {}),
-          });
-          setLotHelp((s) => ({ ...s, open: false }));
-          restoreHelpFocus();
-        }}
+        toolbar={
+          <div className="sb-lot-help-toolbar">
+            <span className="sb-lot-help-toolbar__item">
+              Item:{' '}
+              <strong>{lotHelp.allItems ? 'All' : lotHelp.item_code || '—'}</strong>
+            </span>
+            <button
+              type="button"
+              className="btn btn-secondary sb-lot-help-toolbar__btn"
+              onClick={() => setLotItemHelpOpen(true)}
+              disabled={Boolean(lotHelp.loading)}
+              title="Search item, then show that item's lots"
+            >
+              ⌕ Item search
+            </button>
+            <button
+              type="button"
+              className="btn btn-secondary sb-lot-help-toolbar__btn"
+              onClick={refreshLotHelpAll}
+              disabled={Boolean(lotHelp.loading)}
+              title="Reload all items with lot-wise stock so you can pick another lot"
+            >
+              {lotHelp.loading ? 'Refreshing…' : 'Refresh (all stock)'}
+            </button>
+            {!lotHelp.loading && !lotHelp.error && !(lotHelp.rows || []).length ? (
+              <span className="sb-lot-help-toolbar__hint">
+                {lotHelp.item_code
+                  ? `No stock for item ${lotHelp.item_code}. Refresh for all lots, or search another item.`
+                  : 'No lots found. Refresh to load all stock, or search an item.'}
+              </span>
+            ) : null}
+            {!lotHelp.loading && lotHelp.allItems && (lotHelp.rows || []).length ? (
+              <span className="sb-lot-help-toolbar__hint">
+                Showing {(lotHelp.rows || []).length} lot(s) — all items
+              </span>
+            ) : null}
+          </div>
+        }
+        onSelect={applyLotPick}
         onClose={() => {
+          if (lotItemHelpOpen) return;
+          setLotItemHelpOpen(false);
           setLotHelp((s) => ({ ...s, open: false }));
           restoreHelpFocus();
         }}
+      />
+      <VoucherItemHelpModal
+        open={lotHelp.open && lotItemHelpOpen}
+        title="Item search (for lot help)"
+        items={items}
+        className="voucher-help-modal--nested"
+        onSelect={(item) => {
+          const lineKey = lotHelpOptsRef.current.line ?? lotHelp.line;
+          if (lineKey == null) return;
+          const code = String(item.ITEM_CODE ?? item.item_code ?? '').trim();
+          updateLine(lineKey, {
+            item_code: code,
+            item_name: String(item.ITEM_NAME ?? item.item_name ?? item.NAME ?? item.name ?? '').trim(),
+          });
+          setLotItemHelpOpen(false);
+          void openLotHelp(lineKey, { item_code: code, allItems: false });
+        }}
+        onClose={() => setLotItemHelpOpen(false)}
       />
       <VoucherItemHelpModal
         open={itemHelpLine != null}
@@ -1829,10 +2346,10 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       <VoucherAccountHelpModal
         open={supHelpLine != null}
         title="Sup code help (F1)"
-        accounts={parties}
+        accounts={accounts}
         onSelect={(code) => {
           if (supHelpLine == null) return;
-          const hit = parties.find((a) => String(a.CODE ?? a.code ?? '').trim() === code);
+          const hit = accounts.find((a) => String(a.CODE ?? a.code ?? '').trim() === code);
           updateLine(supHelpLine, { sup_code: code, sname: hit ? String(hit.NAME ?? hit.name ?? '').trim() : '' });
           setSupHelpLine(null);
           restoreHelpFocus();
@@ -1844,7 +2361,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       />
       <VoucherGridHelpModal
         open={billListOpen}
-        title="Sale bill list"
+        title={isExportReturn ? 'Export sale return list' : isReturn ? 'Sale return list' : isExport ? 'Export sale list' : 'Sale bill list'}
         columns={BILL_LIST_COLUMNS}
         rows={billListRows}
         loading={billListLoading}
@@ -1854,6 +2371,96 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         }}
         onClose={() => setBillListOpen(false)}
       />
+      <PurchaseBillPostingModal
+        open={postingOpen}
+        apiBase={apiBase}
+        apiParams={apiParams}
+        apiPath="/api/sale-bill-entry/posting"
+        ariaLabel={isExportReturn ? 'Export sale return posting' : isReturn ? 'Sale return posting' : isExport ? 'Export sale posting' : 'Sale bill posting'}
+        billType={docType}
+        rDate={header.bill_date}
+        rNo={header.bill_no}
+        onClose={() => setPostingOpen(false)}
+      />
+      {invAsk.open ? (
+        <div className="voucher-help-modal" role="dialog" aria-modal="true" aria-label="Export invoice to return">
+          <button
+            type="button"
+            className="voucher-help-modal__backdrop"
+            aria-label="Close"
+            onClick={() => setInvAsk((s) => ({ ...s, open: false }))}
+          />
+          <div className="voucher-help-modal__panel voucher-help-modal__panel--lothlp" onMouseDown={(e) => e.stopPropagation()}>
+            <header className="voucher-help-modal__head">
+              <h3 className="voucher-help-modal__title">Against which export invoice?</h3>
+              <p className="voucher-help-modal__hint">Click a line to mark Choose = Y, then use the marked lines.</p>
+              <button type="button" className="voucher-help-modal__close" onClick={() => setInvAsk((s) => ({ ...s, open: false }))} aria-label="Close">
+                ×
+              </button>
+            </header>
+            <div className="voucher-help-modal__body voucher-help-modal__body--account">
+              {invAsk.loading ? <p className="voucher-help-modal__msg">Loading export invoices…</p> : null}
+              {!invAsk.loading && invAsk.error ? <p className="voucher-help-modal__msg voucher-help-modal__msg--err">{invAsk.error}</p> : null}
+              {!invAsk.loading && !invAsk.error && invAsk.rows.length > 0 ? (
+                <table className="voucher-help-modal__table voucher-help-modal__table--account">
+                  <thead>
+                    <tr>
+                      <th>Choose</th>
+                      <th>Bill No</th>
+                      <th>Bill Date</th>
+                      <th>Type</th>
+                      <th>Broker</th>
+                      <th>Item</th>
+                      <th className="voucher-help-modal__num">Qty</th>
+                      <th className="voucher-help-modal__num">Weight</th>
+                      <th className="voucher-help-modal__num">Usd Rate</th>
+                      <th className="voucher-help-modal__num">Conv</th>
+                      <th className="voucher-help-modal__num">Rate</th>
+                      <th className="voucher-help-modal__num">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invAsk.rows.map((row) => {
+                      const on = Boolean(invAsk.picked[row.id]);
+                      return (
+                        <tr
+                          key={row.id}
+                          className={`voucher-help-modal__row${on ? ' is-active' : ''}`}
+                          onClick={() => setInvAsk((s) => ({ ...s, picked: { ...s.picked, [row.id]: !s.picked[row.id] } }))}
+                        >
+                          <td>{on ? 'Y' : ''}</td>
+                          <td>{row.bill_no}</td>
+                          <td>{row.bill_date}</td>
+                          <td>{row.b_type}</td>
+                          <td>{row.bk_code}</td>
+                          <td>{row.item_code} {row.item_name}</td>
+                          <td className="voucher-help-modal__num">{row.qnty}</td>
+                          <td className="voucher-help-modal__num">{row.weight}</td>
+                          <td className="voucher-help-modal__num">{fmtAmt(row.usd_rate)}</td>
+                          <td className="voucher-help-modal__num">{fmtAmt(row.conv_rate)}</td>
+                          <td className="voucher-help-modal__num">{fmtAmt(row.rate)}</td>
+                          <td className="voucher-help-modal__num">{fmtAmt(row.amount)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              ) : null}
+            </div>
+            <footer className="voucher-help-modal__foot voucher-help-modal__foot--actions">
+              <span>Marked lines are copied onto the return, with the export bill number, date, and type.</span>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={invAsk.loading}
+                onClick={() => applyExportInvoiceLines(invAsk.rows.filter((row) => invAsk.picked[row.id]))}
+              >
+                Use selected
+              </button>
+            </footer>
+          </div>
+        </div>
+      ) : null}
       <SaleBillPrintModal
         open={printOpen}
         apiBase={apiBase}
@@ -1863,11 +2470,11 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         billParams={
           header.bill_no
             ? {
-                type: SALE_TYPE,
+                type: docType,
                 bType: header.b_type,
                 billNo: header.bill_no,
                 oracleDt: toOracleDateFromAny(header.bill_date),
-                label: `Sale Bill ${header.bill_no}`,
+                label: `${docTitle} ${header.bill_no}`,
               }
             : null
         }

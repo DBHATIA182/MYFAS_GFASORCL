@@ -1,44 +1,24 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import SessionInfoLine from '../components/SessionInfoLine';
 import {
   findTransactionModuleItem,
-  saleTransactionMenuItemsForReportConfig,
+  salesRecordsHubActions,
 } from '../data/transactionModuleConfig';
 
-const PRIMARY_SALES_ACTIONS = [
-  {
-    id: 'sale-bill-printing',
-    title: 'Sale Bill Printing',
-    shortTitle: 'Sale Print',
-    description: 'Print sale bills (GST)',
-    implemented: true,
-  },
-  {
-    id: 'sale-list',
-    title: 'Sale Bill List',
-    shortTitle: 'Sale List',
-    description: 'Sale bill checklist',
-    implemented: true,
-  },
-  {
-    id: 'sale-chart',
-    title: 'Sale Chart',
-    shortTitle: 'Sale Chart',
-    description: 'Month-wise weight and amount by item',
-    implemented: true,
-  },
-];
-
-/** Sales > Sales — all sale-record options except Sales Order and Dispatch Challan. */
+/** Sales > Sales — ordered sale-record options (excl. Sales Order / Dispatch Challan). */
 export default function Slide112SalesRecordsHub({ formData, userName, onPrev, onOpenAction }) {
   const moduleMeta = findTransactionModuleItem('sales-records');
-  const actions = [
-    ...PRIMARY_SALES_ACTIONS,
-    ...saleTransactionMenuItemsForReportConfig().map((action) => {
-      const item = findTransactionModuleItem(action.id);
-      return { ...action, implemented: Boolean(item?.implemented && item?.slide) };
-    }),
-  ];
+  const actions = useMemo(
+    () =>
+      salesRecordsHubActions().map((item) => ({
+        id: item.id,
+        title: item.title,
+        shortTitle: item.shortTitle || item.title,
+        description: item.description || '',
+        implemented: Boolean(item.implemented && item.slide),
+      })),
+    []
+  );
 
   return (
     <div className="slide voucher-entry-hub voucher-entry-hub--sales">

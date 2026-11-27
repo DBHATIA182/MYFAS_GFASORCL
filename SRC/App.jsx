@@ -460,6 +460,13 @@ function App() {
         purchaseListReturnSlide: n === 11 ? currentSlide : prev.purchaseListReturnSlide,
       }));
     }
+    if (opts && typeof opts === 'object' && 'saleChecklistType' in opts) {
+      const t = String(opts.saleChecklistType ?? '').trim().toUpperCase();
+      setFormData((prev) => ({
+        ...prev,
+        saleChecklistType: t === 'CN' || t === 'SL' || t === 'SE' || t === 'ER' ? t : '',
+      }));
+    }
     setCurrentSlide(n);
   }, [currentSlide]);
 

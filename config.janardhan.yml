@@ -1,0 +1,16 @@
+tunnel: 515fd732-a25a-41da-8a35-c4c63d5d5dfc
+credentials-file: C:\Users\DineshBhatia\.cloudflared\515fd732-a25a-41da-8a35-c4c63d5d5dfc.json
+
+ingress:
+  # API first — use 127.0.0.1 (cloudflared often breaks on localhost → [::1])
+  - hostname: janardhan.fasaccountingsoftware.in
+    path: /api/*
+    service: http://127.0.0.1:5002
+  - hostname: janardhan.fasaccountingsoftware.in
+    path: /invoices/*
+    service: http://127.0.0.1:5002
+  - hostname: janardhan.fasaccountingsoftware.in
+    service: http://127.0.0.1:5173
+  - hostname: janardhan-api.fasaccountingsoftware.in
+    service: http://127.0.0.1:5002
+  - service: http_status:404

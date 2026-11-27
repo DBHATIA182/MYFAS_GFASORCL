@@ -86,6 +86,8 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
 
   const compCode = formData.comp_code ?? formData.COMP_CODE;
   const compUid = formData.comp_uid ?? formData.COMP_UID;
+  const checklistType = String(formData.saleChecklistType ?? '').trim().toUpperCase();
+  const lockedType = checklistType === 'CN' || checklistType === 'SL' || checklistType === 'SE' || checklistType === 'ER' ? checklistType : '';
   const compName = formData.comp_name ?? formData.COMP_NAME ?? '';
   const compYear = formData.comp_year ?? formData.COMP_YEAR ?? '';
 
@@ -236,13 +238,16 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
           e_date: toOracleDate(d.endDate),
         };
         if (d.itemCode) params.item_code = String(d.itemCode).trim();
+        if (lockedType) params.type = lockedType;
         const { data } = await axios.get(`${apiBase}/api/sale-list`, {
           params,
           withCredentials: true,
           timeout: 120000,
         });
         if (cancelled) return;
-        const rows = Array.isArray(data) ? data : [];
+        const rows = (Array.isArray(data) ? data : []).filter((r) =>
+          lockedType ? String(r.TYPE ?? r.type ?? '').trim().toUpperCase() === lockedType : true
+        );
         if (rows.length === 0) {
           alert('No rows returned for this chart selection.');
         } else {
@@ -260,7 +265,7 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
     return () => {
       cancelled = true;
     };
-  }, [formData.saleChartDrilldown, apiBase, compCode, compUid]);
+  }, [formData.saleChartDrilldown, apiBase, compCode, compUid, lockedType]);
 
   const handleSubmit = async (e) => {
     e?.preventDefault?.();
@@ -279,13 +284,16 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
       if (selectedMcode.trim()) params.mcode = selectedMcode.trim();
       if (selectedBk.trim()) params.bk_code = selectedBk.trim();
       if (selectedItem.trim()) params.item_code = selectedItem.trim();
+      if (lockedType) params.type = lockedType;
 
       const { data } = await axios.get(`${apiBase}/api/sale-list`, {
         params,
         withCredentials: true,
         timeout: 120000,
       });
-      const rows = Array.isArray(data) ? data : [];
+      const rows = (Array.isArray(data) ? data : []).filter((r) =>
+        lockedType ? String(r.TYPE ?? r.type ?? '').trim().toUpperCase() === lockedType : true
+      );
       if (rows.length === 0) {
         alert('No rows returned. Widen the date range or clear filters.');
       } else {
@@ -362,7 +370,7 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
           companyName={compName}
         />
         <div className="report-toolbar">
-          <h2>Sale list</h2>
+          <h2>{lockedType === 'CN' ? 'Sale return list' : lockedType === 'ER' ? 'Export sale return list' : lockedType === 'SE' ? 'Export sale list' : 'Sale list'}</h2>
           <ReportToolbarActions
             reportId="sale-list"
             helpProps={{ includeSalesEntry: false, includeStockLot: true, appName: 'GRAINFAS' }}
@@ -465,7 +473,9 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
       }
       header={
         <FasReportHeader
-          title="Sale Bill List"
+          title={
+            lockedType === 'CN' ? 'Sale Return Checklist' : lockedType === 'ER' ? 'Export Sale Return Checklist' : lockedType === 'SE' ? 'Export Sale Checklist' : 'Sale Bill List'
+          }
           onBack={onPrev}
           rightSlot={
             isDesktopView ? (

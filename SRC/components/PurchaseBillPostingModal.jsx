@@ -175,6 +175,9 @@ export default function PurchaseBillPostingModal({
   open,
   apiBase,
   apiParams,
+  apiPath = '/api/purchase-bill/posting',
+  extraParams = null,
+  ariaLabel = 'Purchase bill posting',
   billType = 'PU',
   rDate,
   rNo,
@@ -191,12 +194,13 @@ export default function PurchaseBillPostingModal({
     setLoading(true);
     setError('');
     try {
-      const { data: out } = await axios.get(`${apiRoot}/api/purchase-bill/posting`, {
+      const { data: out } = await axios.get(`${apiRoot}${apiPath}`, {
         params: {
           ...apiParams,
           type: billType,
           r_date: toOracleDateFromAny(rDate),
           r_no: Number(rNo) || 0,
+          ...(extraParams && typeof extraParams === 'object' ? extraParams : {}),
         },
         ...reqOpts,
       });
@@ -207,7 +211,7 @@ export default function PurchaseBillPostingModal({
     } finally {
       setLoading(false);
     }
-  }, [apiParams, apiRoot, billType, rDate, rNo]);
+  }, [apiParams, apiPath, apiRoot, billType, extraParams, rDate, rNo]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -239,7 +243,7 @@ export default function PurchaseBillPostingModal({
         : 'No posting rows yet — save the bill first.';
 
   return (
-    <div className="voucher-help-modal voucher-help-modal--open" role="dialog" aria-modal="true" aria-label="Purchase bill posting">
+    <div className="voucher-help-modal voucher-help-modal--open" role="dialog" aria-modal="true" aria-label={ariaLabel}>
       <button type="button" className="voucher-help-modal__backdrop" aria-label="Close" onClick={onClose} />
       <div className="voucher-help-modal__panel pb-posting-modal">
         <div className="voucher-help-modal__head">

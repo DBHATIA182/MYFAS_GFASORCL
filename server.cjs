@@ -3008,7 +3008,7 @@ app.get('/api/print-image', async (req, res) => {
 });
 
 /** dis/oth: 'both' | 'othQuoted' (only quoted round-off col) | 'none' */
-function buildSaleBillPrintSql(qrSelectFragment, disOthMode) {
+function buildSaleBillPrintSql(qrSelectFragment, disOthMode, exportLevel) {
   let disOthLines = '';
   if (disOthMode === 'both') {
     disOthLines = `A.DIS_AMT,
@@ -3030,6 +3030,35 @@ function buildSaleBillPrintSql(qrSelectFragment, disOthMode) {
     disOthLines = `A."oth_Exp5" AS OTH_EXP5,
         `;
   }
+  const exportSaleLines =
+    exportLevel === 'full' || exportLevel === 'core'
+      ? `A.USD_RATE,
+        A.USD_AMT,
+        A.CONV_RATE,
+        A.MARKA,
+        A.STATUS,
+        A.REMARKS4,
+        `
+      : '';
+  const exportPartyLines =
+    exportLevel === 'full'
+      ? `A.LABOUR,
+        A.REMARKS,
+        A.REMARKS1,
+        A.REMARKS2,
+        A.REMARKS3,
+        B.ADD3,
+        B.STATE,
+        B.STATE_CODE,
+        B.TEL_NO_O,
+        B.EMAIL,
+        E.ADD3 AS DELV_ADD3,
+        E.STATE AS DELV_STATE,
+        E.STATE_CODE AS DELV_STATE_CODE,
+        E.TEL_NO_O AS DELV_TEL_NO_O,
+        E.EMAIL AS DELV_EMAIL,
+        `
+      : '';
   return `
       SELECT
         A.TYPE,
@@ -3083,7 +3112,7 @@ function buildSaleBillPrintSql(qrSelectFragment, disOthMode) {
         A.TRUCK_NO,
         A.TPT,
         A.GR_NO,
-        ${disOthLines}${qrSelectFragment}
+        ${exportSaleLines}${exportPartyLines}${disOthLines}${qrSelectFragment}
       FROM SALE A
       JOIN MASTER B ON A.COMP_CODE = B.COMP_CODE AND A.CODE = B.CODE
       JOIN MASTER C ON A.COMP_CODE = C.COMP_CODE AND A.BK_CODE = C.CODE
@@ -3119,11 +3148,13 @@ async function runSaleBillPrintRows(binds, comp_uid) {
         )
       : ['CAST(NULL AS VARCHAR2(4000)) AS SIGNED_QR_CODE'];
   const disOthModes = ['both', 'othQuoted', 'none'];
+  const exportLevels = typ === 'SE' ? ['full', 'core', ''] : [''];
   let lastErr;
+  for (const exportLevel of exportLevels) {
   for (const dom of disOthModes) {
     for (const frag of qrFragments) {
       try {
-        const sql = buildSaleBillPrintSql(frag, dom);
+        const sql = buildSaleBillPrintSql(frag, dom, exportLevel);
         return await runQuery(sql, binds, comp_uid, { suppressDbErrorLog: true });
       } catch (e) {
         lastErr = e;
@@ -3131,6 +3162,7 @@ async function runSaleBillPrintRows(binds, comp_uid) {
         if (!msg.includes('00904') && !/invalid identifier/i.test(msg)) throw e;
       }
     }
+  }
   }
   throw lastErr;
 }
@@ -6142,10 +6174,12 @@ app.get('/api/salelist-items', async (req, res) => {
  */
 app.get('/api/sale-list', async (req, res) => {
   try {
-    const { comp_code, comp_uid, s_date, e_date, mcode, bk_code, item_code } = req.query;
+    const { comp_code, comp_uid, s_date, e_date, mcode, bk_code, item_code, type } = req.query;
     const m = mcode != null ? String(mcode).trim() : '';
     const b = bk_code != null ? String(bk_code).trim() : '';
     const it = parseItemCodeForSql(item_code);
+    const docType = String(type ?? '').trim().toUpperCase();
+    const typeFilter = ['SL', 'SE', 'CN', 'ER'].includes(docType) ? docType : '';
 
     const sql = `
       SELECT
@@ -6181,7 +6215,8 @@ app.get('/api/sale-list', async (req, res) => {
       LEFT JOIN MASTER C ON A.COMP_CODE = C.COMP_CODE AND TRIM(A.BK_CODE) = TRIM(C.CODE)
       LEFT JOIN ITEMMAST D ON A.COMP_CODE = D.COMP_CODE AND A.ITEM_CODE = D.ITEM_CODE
       WHERE A.COMP_CODE = :comp_code
-        AND UPPER(TRIM(A.TYPE)) IN ('SL', 'SE', 'CN')
+        AND UPPER(TRIM(A.TYPE)) IN ('SL', 'SE', 'CN'${typeFilter === 'ER' ? ", 'ER'" : ''})
+        ${typeFilter ? 'AND UPPER(TRIM(A.TYPE)) = :doc_type' : ''}
         ${SALE_LIST_DATE_FILTER_SQL}
         ${m ? 'AND TRIM(A.CODE) = TRIM(:mcode)' : ''}
         ${b ? 'AND TRIM(A.BK_CODE) = TRIM(:bk_code)' : ''}
@@ -6189,6 +6224,7 @@ app.get('/api/sale-list', async (req, res) => {
       ORDER BY A.BILL_DATE, A.BILL_NO, A.B_TYPE, A.TRN_NO`;
 
     const binds = { comp_code, s_date, e_date };
+    if (typeFilter) binds.doc_type = typeFilter;
     if (m) binds.mcode = m;
     if (b) binds.bk_code = b;
     if (it !== undefined) binds.item_code = it;

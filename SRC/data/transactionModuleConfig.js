@@ -64,18 +64,22 @@ export const SALES_ORDER_HUB_ACTION_IDS = [
   'sales-order-pending-so-do-sale',
 ];
 
-/** Sale / purchase tiles already covered by parent modules or legacy report ids. */
-const SALE_MENU_EXCLUDE_IDS = new Set([
-  'sale-bill-print-new-gst',
+/**
+ * Sales > Sales hub tiles — fixed display order.
+ * (Sale List / Sale Print / Sale Chart use module entries with live slides.)
+ */
+export const SALES_RECORDS_HUB_ACTION_IDS = [
+  'sale-bill-entry',
   'sale-bill-checklist',
-  ...SALES_ROOT_MENU_ENTRY_IDS,
-  ...SALES_ORDER_HUB_ACTION_IDS,
-  ...DISPATCH_CHALLAN_HUB_ACTION_IDS,
-  // Removed from Sales menu (empty VFP placeholders):
-  'empty-truck-record',
-  'gate-pass-entry',
-  'gate-pass-checklist',
-]);
+  'sale-bill-print-new-gst',
+  'sale-return',
+  'export-sale-bill-entry',
+  'export-sale-return-entry',
+  'job-work-sale-bill',
+  'sale-other-item',
+  'sale-chart',
+];
+
 const PURCHASE_MENU_EXCLUDE_IDS = new Set(['purchase-bill-checklist', 'purchase-bill-checklist-new']);
 
 /** Purchase module menu — entry screens only (ordered). */
@@ -862,6 +866,7 @@ export const TRANSACTION_MODULE_ITEMS = [
     vfpFiles: ['forms/sale.scx', 'forms/sale_gst.scx'],
     implemented: true,
     slide: SALE_BILL_SLIDE,
+    defaultFormData: { saleDocType: 'SL' },
     vfpNote: 'F2',
   },
   {
@@ -874,6 +879,7 @@ export const TRANSACTION_MODULE_ITEMS = [
     vfpFiles: ['forms/salechk.scx'],
     implemented: true,
     slide: 8,
+    defaultFormData: { saleChecklistType: '' },
     vfpNote: 'ALT+F2',
   },
   {
@@ -1057,6 +1063,9 @@ export const TRANSACTION_MODULE_ITEMS = [
     description: 'Sale return entry',
     vfpCommand: "DO FORM cnadd WITH 'CN',CTOD('  /  /    '),0,''",
     vfpFiles: ['forms/cnadd.scx'],
+    implemented: true,
+    slide: SALE_BILL_SLIDE,
+    defaultFormData: { saleDocType: 'CN' },
   },
   {
     id: 'export-chalan-entry',
@@ -1084,6 +1093,9 @@ export const TRANSACTION_MODULE_ITEMS = [
     description: 'Export sale bill entry',
     vfpCommand: "DO FORM sale_EXP WITH 'SE',CTOD('  /  /    '),0,'','E'",
     vfpFiles: ['forms/sale_exp.scx'],
+    implemented: true,
+    slide: SALE_BILL_SLIDE,
+    defaultFormData: { saleDocType: 'SE' },
   },
   {
     id: 'export-sale-bill-checklist',
@@ -1095,13 +1107,25 @@ export const TRANSACTION_MODULE_ITEMS = [
     vfpFiles: ['forms/salechk_exp.scx'],
   },
   {
+    id: 'export-sale-bill-print',
+    category: 'sale-records',
+    title: 'Export Sale Bill — Printing',
+    shortTitle: 'Exp Sale Print',
+    description: 'Export sale bill printing',
+    vfpCommand: "DO FORM salepnt_Gst WITH 'SE',G_SDATE,G_EDATE,0,0,'E',1,''",
+    vfpFiles: ['forms/salepnt_gst.scx'],
+  },
+  {
     id: 'export-sale-return-entry',
     category: 'sale-records',
     title: 'Export Sale Return — Add/Edit/Delete',
-    shortTitle: 'Exp Return',
+    shortTitle: 'Exp Sale Return',
     description: 'Export sale return entry',
     vfpCommand: "DO FORM sale_EXP WITH 'ER',CTOD('  /  /    '),0,'','E'",
     vfpFiles: ['forms/sale_exp.scx'],
+    implemented: true,
+    slide: SALE_BILL_SLIDE,
+    defaultFormData: { saleDocType: 'ER' },
   },
   {
     id: 'export-sale-return-checklist',
@@ -1143,7 +1167,7 @@ export const TRANSACTION_MODULE_ITEMS = [
     id: 'job-work-sale-bill',
     category: 'sale-records',
     title: 'Job Work Sale Bill',
-    shortTitle: 'Job Sale',
+    shortTitle: 'Job Work Sale',
     description: 'Job work sale bill',
     vfpCommand: "DO FORM JOBBILL WITH 'JB',G_BLNKDT,0",
     vfpFiles: ['forms/jobbill.scx'],
@@ -1152,7 +1176,7 @@ export const TRANSACTION_MODULE_ITEMS = [
     id: 'sale-other-item',
     category: 'sale-records',
     title: 'Sale Other Item',
-    shortTitle: 'Sale Other',
+    shortTitle: 'Sale Others',
     description: 'Sale of other items',
     vfpCommand: "DO FORM SALE_EXTRA WITH 'SX',CTOD('  /  /    '),0,'','N'",
     vfpFiles: ['forms/sale_extra.scx'],
@@ -1162,7 +1186,7 @@ export const TRANSACTION_MODULE_ITEMS = [
     id: 'performa-invoice',
     category: 'sale-records',
     title: 'Performa Invoice',
-    shortTitle: 'Performa',
+    shortTitle: 'Performa Invoice',
     description: 'Performa invoice entry',
     vfpCommand: "DO FORM PISALE WITH 'SL',CTOD('  /  /    '),0,'','N'",
     vfpFiles: ['forms/pisale.scx'],
@@ -1171,10 +1195,19 @@ export const TRANSACTION_MODULE_ITEMS = [
     id: 'performa-invoice-export',
     category: 'sale-records',
     title: 'Performa Invoice Export',
-    shortTitle: 'Performa Exp',
+    shortTitle: 'Performa Invoice Export',
     description: 'Export performa invoice',
     vfpCommand: "DO FORM PIsale_EXP WITH 'SL',CTOD('  /  /    '),0,'','E'",
     vfpFiles: ['forms/pisale_exp.scx'],
+  },
+  {
+    id: 'sale-chart',
+    category: 'sale-records',
+    title: 'Sale Chart',
+    shortTitle: 'Sale Chart',
+    description: 'Month-wise weight and amount by item',
+    implemented: true,
+    slide: 33,
   },
 
   // —— Production Records ——
@@ -1721,11 +1754,14 @@ export function purchaseTransactionMenuItemsForReportConfig() {
     .map(transactionItemToMenuTile);
 }
 
-/** Sale records — VFP transactio salerecord popup (excl. items covered by Sale List / Sale Print). */
+/** Ordered children of Sale Records > Sales hub. */
+export function salesRecordsHubActions() {
+  return SALES_RECORDS_HUB_ACTION_IDS.map((id) => findTransactionModuleItem(id)).filter(Boolean);
+}
+
+/** Sale records hub tiles in fixed order (Sales > Sales). */
 export function saleTransactionMenuItemsForReportConfig() {
-  return TRANSACTION_MODULE_ITEMS.filter(
-    (m) => m.category === 'sale-records' && !SALE_MENU_EXCLUDE_IDS.has(m.id)
-  ).map(transactionItemToMenuTile);
+  return salesRecordsHubActions().map(transactionItemToMenuTile);
 }
 
 /** Top-level modules on the Sales landing screen. */

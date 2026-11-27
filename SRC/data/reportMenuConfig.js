@@ -238,8 +238,12 @@ export const FLAT_REPORT_ORDER = REPORT_MENU.flatMap((c) => c.items.map((i) => i
 export const REPORT_TO_CATEGORY = {
   ...Object.fromEntries(REPORT_MENU.flatMap((cat) => cat.items.map((item) => [item.id, cat.id]))),
   ...Object.fromEntries(
-    ['sale-bill-printing', 'sale-list', 'sale-chart', ...saleTransactionMenuItemsForReportConfig().map((item) => item.id)]
-      .map((id) => [id, 'sales-module'])
+    [
+      'sale-bill-printing',
+      'sale-list',
+      'sale-chart',
+      ...saleTransactionMenuItemsForReportConfig().map((item) => item.id),
+    ].map((id) => [id, 'sales-module'])
   ),
 };
 

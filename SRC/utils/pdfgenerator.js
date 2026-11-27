@@ -2062,7 +2062,124 @@ const SALE_BILL_PDF_STYLES = `
 `;
 
 /** Sale bill / tax invoice PDF (portrait) */
+function buildExportSaleBillReportHtml(data, metadata) {
+  const { lines = [], header, first, totals } = data || {};
+  const h = header || {};
+  const f = first || {};
+  const t = totals || {};
+  const hv = (keys) => escHtml(rowFieldAny(h, keys) || '');
+  const fv = (keys) => escHtml(rowFieldAny(f, keys) || '');
+  const numOf = (row, keys) => {
+    for (const k of keys) {
+      const raw = row?.[k] ?? row?.[k.toLowerCase()];
+      if (raw != null && raw !== '') {
+        const n = parseFloat(raw);
+        if (Number.isFinite(n)) return n;
+      }
+    }
+    return 0;
+  };
+  const amt = (n) => escHtml((Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const wt = (n) => escHtml((Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 3, maximumFractionDigits: 3 }));
+  const company = escHtml(String(metadata?.companyName || rowFieldCI(h, 'comp_name') || 'Company').trim());
+  const phones = [rowFieldAny(h, ['comp_tel1', 'tel1']), rowFieldAny(h, ['comp_tel2', 'tel2'])].filter(Boolean).join(',');
+  const compState = [rowFieldAny(h, ['state_code', 'comp_state_code']), rowFieldAny(h, ['state', 'comp_state'])].filter(Boolean).join(' ');
+  const invoiceNo = escHtml(rowFieldCI(f, 'sale_inv_no') || rowFieldCI(f, 'bill_no') || '—');
+  const billDt = escHtml(formatLedgerDateDisplay(f.BILL_DATE ?? f.bill_date));
+  const wgtHead = escHtml(rowFieldCI(f, 'g_weight_header') || 'In Kg.');
+  const rateHead = escHtml(rowFieldCI(f, 'g_rate_header') || 'In Qtl.');
+  const conv = numOf(f, ['CONV_RATE', 'conv_rate']);
+  let sumQty = 0;
+  let sumWgt = 0;
+  const body = lines.map((row, i) => {
+    sumQty += numOf(row, ['QNTY', 'qnty']);
+    sumWgt += numOf(row, ['WEIGHT', 'weight']);
+    const st = String(rowFieldCI(row, 'status') || '').trim().toUpperCase();
+    const unit = rowFieldCI(row, 'unit') || (st === 'B' ? 'BAGS' : st === 'K' ? 'KATTA' : st === 'H' ? 'HKATTA' : st);
+    const gstPer = numOf(row, ['CGST_PER', 'cgst_per']) + numOf(row, ['SGST_PER', 'sgst_per']) + numOf(row, ['IGST_PER', 'igst_per']);
+    const gstAmt = numOf(row, ['CGST_AMT', 'cgst_amt']) + numOf(row, ['SGST_AMT', 'sgst_amt']) + numOf(row, ['IGST_AMT', 'igst_amt']);
+    const desc = [rowFieldCI(row, 'item_name'), rowFieldCI(row, 'marka')].filter(Boolean).join(' ');
+    return `<tr>
+      <td>${i + 1}</td><td>${escHtml(desc)}</td><td>${escHtml(String(rowFieldCI(row, 'hsn_code') || '').slice(0, 8))}</td>
+      <td>${escHtml(unit)}</td><td class="num">${escHtml(String(numOf(row, ['QNTY', 'qnty'])))}</td>
+      <td class="num">${escHtml(String(numOf(row, ['PACKING', 'packing'])))}</td>
+      <td class="num">${wt(numOf(row, ['WEIGHT', 'weight']))}</td>
+      <td class="num">${amt(numOf(row, ['USD_RATE', 'usd_rate']))}</td>
+      <td class="num">${amt(numOf(row, ['USD_AMT', 'usd_amt']))}</td>
+      <td class="num">${amt(numOf(row, ['RATE', 'rate']))}</td>
+      <td class="num">${amt(numOf(row, ['AMOUNT', 'amount']))}</td>
+      <td class="num">${amt(gstPer)}</td><td class="num">${amt(gstAmt)}</td>
+    </tr>`;
+  }).join('');
+  const extras = [
+    ['DISCOUNT', t.disAmt],
+    ['CGST', t.sumC],
+    ['SGST', t.sumS],
+    ['IGST', t.sumI],
+    ['LABOUR', numOf(f, ['LABOUR', 'labour'])],
+    ['FREIGHT', t.freight],
+  ].filter(([, n]) => Math.abs(Number(n) || 0) > 0.0001);
+  const extraHtml = extras.map(([label, n]) => `<tr><td></td><td>${escHtml(label)}</td><td colspan="8"></td><td class="num">${amt(n)}</td><td></td><td></td></tr>`).join('');
+  const terms = ['cond1', 'cond2', 'cond3', 'cond4', 'cond5', 'cond6', 'cond7']
+    .map((k) => rowFieldCI(f, k))
+    .filter(Boolean)
+    .map((term, i) => `<div>${i + 1}. ${escHtml(term)}</div>`)
+    .join('');
+  const words = escHtml(rupeesToWords(t.billAmt || t.sumAmt));
+  return `<div class="report-doc" style="font-family:Arial,sans-serif;font-size:11px;color:#111;">
+    <div style="text-align:right;font-size:11px;">Original Copy</div>
+    <div style="text-align:center;font-weight:700;text-decoration:underline;">BILL OF SUPPLY</div>
+    <div style="text-align:center;font-size:16px;font-weight:700;">${company}</div>
+    <div style="text-align:center;">${hv(['b_header', 'comp_header'])}</div>
+    <div style="text-align:center;">${hv(['comp_add1'])}<br/>${hv(['comp_add2'])}</div>
+    <div style="text-align:center;">PH:-${escHtml(phones)}<br/>GST NO.:-${hv(['gst_no', 'comp_gst'])}<br/>PAN :-${hv(['comp_pan', 'pan'])}<br/>IEC No.:-${hv(['comp_tin', 'iec_no'])}<br/>EMAIL:-${hv(['email'])}</div>
+    <div style="display:flex;justify-content:space-between;border-top:1px solid #111;border-bottom:1px solid #111;margin-top:6px;padding:2px 0;">
+      <span><b>Invoice No.</b> ${invoiceNo}</span><span><b>Dated</b> ${billDt}</span><span><b>State</b> ${escHtml(compState)}</span><span><b>Page No.</b> 1</span>
+    </div>
+    <table style="width:100%;border-collapse:collapse;"><tr>
+      <td style="width:50%;vertical-align:top;border-right:1px solid #111;padding:4px;">
+        <b>Details of Receiver (Billed To)</b><br/>
+        <b>${fv(['name', 'NAME'])}</b><br/>${fv(['add1'])}<br/>${fv(['add2'])}<br/>${fv(['add3'])} ${fv(['city'])}<br/>
+        Gstin ${fv(['gst_no'])} &nbsp; Pan ${fv(['pan'])}<br/>Tel. ${fv(['tel_no_o'])}<br/>State ${fv(['state_code'])} ${fv(['state'])}<br/>Email ${fv(['email'])}<br/>Broker ${fv(['bk_name'])}
+      </td>
+      <td style="width:50%;vertical-align:top;padding:4px;">
+        <b>Detail Of Consignee (Shipped To)</b><br/>
+        <b>${fv(['delv_name']) || fv(['name'])}</b><br/>${fv(['delv_add1']) || fv(['add1'])}<br/>${fv(['delv_city']) || fv(['city'])}<br/>
+        Gstin ${fv(['delv_gst_no']) || fv(['gst_no'])} &nbsp; Pan ${fv(['delv_pan']) || fv(['pan'])}<br/>
+        State ${fv(['delv_state_code'])} ${fv(['delv_state'])}<br/>Email ${fv(['delv_email']) || fv(['email'])}<br/>
+        Conv.Rate ${escHtml(conv ? conv.toFixed(3) : '')}
+      </td>
+    </tr></table>
+    <table style="width:100%;border-collapse:collapse;margin-top:4px;">
+      <thead><tr>
+        <th>Sr.</th><th>Description of goods</th><th>Hsn</th><th>Unit</th><th>Qty.</th><th>Pkg.</th>
+        <th>Weight<br/>${wgtHead}</th><th>Usd.Rate<br/>${rateHead}</th><th>Usd.Amt.</th><th>Rate<br/>${rateHead}</th>
+        <th>Value INR</th><th>Gst %</th><th>Gst Value</th>
+      </tr></thead>
+      <tbody>
+        ${body}
+        <tr><td colspan="13" style="border-top:1px solid #111;padding:0;height:0;font-size:0;line-height:0;">&nbsp;</td></tr>
+        <tr><td></td><td><b>TOTAL</b></td><td></td><td></td><td class="num">${escHtml(String(sumQty))}</td><td></td><td class="num">${wt(sumWgt)}</td><td></td><td></td><td></td><td class="num">${amt(t.sumAmt)}</td><td></td><td></td></tr>
+        ${extraHtml}
+        <tr><td colspan="13" style="border-top:1px solid #111;padding:0;height:0;font-size:0;line-height:0;">&nbsp;</td></tr>
+        <tr><td></td><td><b>NET AMOUNT INR</b></td><td colspan="8"></td><td class="num"><b>${amt(t.billAmt || t.sumAmt)}</b></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+    <div style="margin-top:6px;">INR In Words:${words} (${fv(['remarks4'])})</div>
+    <div style="border-top:1px solid #111;margin-top:4px;padding-top:3px;">Truck No. ${fv(['truck_no'])} &nbsp; G.R.No. ${fv(['gr_no'])} &nbsp; Tpt ${fv(['tpt'])}</div>
+    <div style="border-top:1px solid #111;margin-top:3px;"></div>
+    <div style="display:flex;justify-content:space-between;margin-top:8px;">
+      <div><b>Terms &amp; Condition.:</b>${terms}</div>
+      <div style="text-align:right;">For ${company}<div style="margin-top:28px;">Auth.Signatory</div></div>
+    </div>
+  </div>`;
+}
+
 function buildSaleBillReportHtml(data, metadata) {
+  const saleType = String(
+    data?.first?.TYPE ?? data?.first?.type ?? data?.lines?.[0]?.TYPE ?? data?.lines?.[0]?.type ?? ''
+  ).trim().toUpperCase();
+  if (saleType === 'SE') return buildExportSaleBillReportHtml(data, metadata);
   const { lines, header, first, docTitle, totals, qrDataUrl } = data;
   const h = header || {};
   const f = first || {};

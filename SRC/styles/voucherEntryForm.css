@@ -290,6 +290,12 @@
   flex-shrink: 0;
 }
 
+.voucher-help-modal__toolbar {
+  padding: 0 16px 8px;
+  border-bottom: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}
+
 .voucher-help-modal__search--item {
   display: flex;
   flex-wrap: wrap;
@@ -456,6 +462,13 @@
   border-top: 1px solid #e2e8f0;
   font-size: 11px;
   color: #64748b;
+}
+
+.voucher-help-modal__foot--actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
 }
 
 .voucher-entry-form__name {
