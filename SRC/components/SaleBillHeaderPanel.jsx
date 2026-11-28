@@ -270,15 +270,27 @@ export default function SaleBillHeaderPanel({
       {isReturn ? (
         <div className="pb-mock-header__row pb-mock-header__row--r3">
           <Cell label="Sale Bill No">
-            <input
-              className="form-input pb-mock-inp"
-              value={header.sb_no || ''}
-              disabled={!editable}
-              inputMode="numeric"
-              ref={(el) => focusChain.register('hdr-sbno', el)}
-              onChange={(e) => setHeader((h) => ({ ...h, sb_no: e.target.value.replace(/\D/g, '') }))}
-              onKeyDown={(e) => focusChain.onEnter('hdr-sbno')(e)}
-            />
+            <span className="pb-mock-inline">
+              <input
+                className="form-input pb-mock-inp"
+                value={header.sb_no || ''}
+                disabled={!editable}
+                inputMode="numeric"
+                ref={(el) => focusChain.register('hdr-sbno', el)}
+                onChange={(e) => setHeader((h) => ({ ...h, sb_no: e.target.value.replace(/\D/g, '') }))}
+                onKeyDown={(e) => {
+                  if (e.key === 'F1' && onAskInvoice) {
+                    e.preventDefault();
+                    onAskInvoice();
+                    return;
+                  }
+                  focusChain.onEnter('hdr-sbno')(e);
+                }}
+              />
+              {onAskInvoice ? (
+                <HelpBtn onClick={onAskInvoice} title="Sale bills for this party" />
+              ) : null}
+            </span>
           </Cell>
           <Cell label="Type">
             <input

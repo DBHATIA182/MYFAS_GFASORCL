@@ -182,13 +182,11 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
     return perms;
   }
 
-  async function fetchSorderQw(comp_code, comp_uid) {
+  async function fetchSorderQw(comp_code, comp_uid, query) {
     try {
-      const rows = await runQuery(
-        `SELECT NVL(PORDER_Q_W, 'W') AS ORDER_QW FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-        { comp_code: Number(comp_code) || 0 },
-        comp_uid
-      );
+      const sql = `SELECT NVL(PORDER_Q_W, 'W') AS ORDER_QW FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`;
+      const binds = { comp_code: Number(comp_code) || 0 };
+      const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
       const v = String(rows?.[0]?.ORDER_QW ?? rows?.[0]?.order_qw ?? 'W')
         .trim()
         .toUpperCase();
@@ -210,13 +208,11 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
   });
 
   /** VFP G_WGTKQ from DEFVALUE.WGT_K_Q — K = weight×rate/100, Q = weight×rate. */
-  async function fetchWgtKq(comp_code, comp_uid) {
+  async function fetchWgtKq(comp_code, comp_uid, query) {
     try {
-      const rows = await runQuery(
-        `SELECT NVL(WGT_K_Q, 'K') AS WGT_K_Q FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-        { comp_code: Number(comp_code) || 0 },
-        comp_uid
-      );
+      const sql = `SELECT NVL(WGT_K_Q, 'K') AS WGT_K_Q FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`;
+      const binds = { comp_code: Number(comp_code) || 0 };
+      const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
       const v = String(rows?.[0]?.WGT_K_Q ?? rows?.[0]?.wgt_k_q ?? 'K')
         .trim()
         .toUpperCase()
@@ -227,15 +223,13 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
     }
   }
 
-  async function assertMasterCode(comp_code, code, comp_uid, label) {
+  async function assertMasterCode(comp_code, code, comp_uid, label, query) {
     const cc = Number(comp_code) || 0;
     const c = normCode(code);
     if (!c) return null;
-    const rows = await runQuery(
-      `SELECT CODE, NAME, CITY FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`,
-      { comp_code: cc, code: c },
-      comp_uid
-    );
+    const sql = `SELECT CODE, NAME, CITY FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`;
+    const binds = { comp_code: cc, code: c };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`${label || 'Account'} "${c}" not found in master.`);
@@ -249,7 +243,7 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
     };
   }
 
-  async function assertItemCode(comp_code, item_code, comp_uid) {
+  async function assertItemCode(comp_code, item_code, comp_uid, query) {
     const cc = Number(comp_code) || 0;
     const ic = Number(item_code) || 0;
     if (!ic) {
@@ -257,11 +251,9 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
       err.status = 400;
       throw err;
     }
-    const rows = await runQuery(
-      `SELECT ITEM_CODE, ITEM_NAME FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`,
-      { comp_code: cc, item_code: ic },
-      comp_uid
-    );
+    const sql = `SELECT ITEM_CODE, ITEM_NAME FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`;
+    const binds = { comp_code: cc, item_code: ic };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`Item ${ic} not found in item master.`);
@@ -274,17 +266,15 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
     };
   }
 
-  async function fetchNextSoNo(comp_code, comp_uid) {
+  async function fetchNextSoNo(comp_code, comp_uid, query) {
     const cc = Number(comp_code) || 0;
-    const rows = await runQuery(
-      `SELECT NVL(MAX(SO_NO), 0) + 1 AS NEXT_NO FROM SORDER WHERE COMP_CODE = :comp_code AND TYPE = :type`,
-      { comp_code: cc, type: SO_TYPE },
-      comp_uid
-    );
+    const sql = `SELECT NVL(MAX(SO_NO), 0) + 1 AS NEXT_NO FROM SORDER WHERE COMP_CODE = :comp_code AND TYPE = :type`;
+    const binds = { comp_code: cc, type: SO_TYPE };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_NO ?? rows?.[0]?.next_no ?? 1) || 1;
   }
 
-  async function loadSalesOrder(comp_code, comp_uid, so_no, so_date) {
+  async function loadSalesOrder(comp_code, comp_uid, so_no, so_date, query) {
     const cc = Number(comp_code) || 0;
     const no = Number(so_no) || 0;
     if (!no) {
@@ -314,7 +304,7 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
       LEFT JOIN GODOWN G ON A.COMP_CODE = G.COMP_CODE AND A.GOD_CODE = G.GOD_CODE
       WHERE A.COMP_CODE = :comp_code AND TRIM(A.TYPE) = TRIM(:type) AND A.SO_NO = :so_no${dateClause}
       ORDER BY A.TRN_NO`;
-    const rows = await runQuery(sql, binds, comp_uid);
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     if (!rows?.length) {
       const err = new Error('Sales order not found.');
       err.status = 404;
@@ -777,31 +767,17 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
       err.status = 400;
       throw err;
     }
-    await assertMasterCode(cc, party, comp_uid, 'Party');
     const bk = normCode(body.bk_code ?? body.BK_CODE);
-    if (bk) await assertMasterCode(cc, bk, comp_uid, 'Broker');
-
-    const defaultQw = await fetchSorderQw(cc, comp_uid);
-    const wgtKq = await fetchWgtKq(cc, comp_uid);
     const linesIn = Array.isArray(body.lines) ? body.lines : [];
-    const lines = linesIn
-      .map((ln, idx) => normalizeLine(ln, idx, defaultQw, wgtKq))
-      .filter((ln) => ln.item_code);
-    if (!lines.length) {
-      const err = new Error('Enter at least one item line.');
-      err.status = 400;
-      throw err;
-    }
-    for (const ln of lines) {
-      await assertItemCode(cc, ln.item_code, comp_uid);
-    }
-
     let so_no = Number(body.so_no ?? body.SO_NO ?? 0) || 0;
-    if (mode === 'new' || !so_no) {
-      so_no = await fetchNextSoNo(cc, comp_uid);
-    }
+    let lines = [];
+    let saved = null;
 
-    const untaxed = lines.reduce((s, ln) => s + num(ln.amount), 0);
+    const user = String(body.user_name ?? body.USER_NAME ?? req?.user?.name ?? 'WEB').trim().slice(0, 10);
+    const entDate = new Date();
+    let header = null;
+
+    const untaxed = linesIn.reduce((s, ln) => s + num(ln.amount ?? ln.AMOUNT), 0);
     const cgst_per = num(body.cgst_per ?? body.CGST_PER);
     const sgst_per = num(body.sgst_per ?? body.SGST_PER);
     const igst_per = num(body.igst_per ?? body.IGST_PER);
@@ -818,7 +794,7 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
         ? num(body.igst_amt)
         : Math.round((untaxed * igst_per) / 100 * 100) / 100;
 
-    const header = {
+    header = {
       so_no,
       so_date: sdt,
       delv_date: parseDateOnly(body.delv_date ?? body.DELV_DATE),
@@ -854,11 +830,27 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
           : Math.round((untaxed + cgst_amt + sgst_amt + igst_amt) * 100) / 100,
     };
 
-    const user = String(body.user_name ?? body.USER_NAME ?? req?.user?.name ?? 'WEB').trim().slice(0, 10);
-    const entDate = new Date();
-
     await runInCompTx(comp_uid, async (exec) => {
       const q = makeQuery(comp_uid, exec);
+      await assertMasterCode(cc, party, comp_uid, 'Party', q);
+      if (bk) await assertMasterCode(cc, bk, comp_uid, 'Broker', q);
+      const defaultQw = await fetchSorderQw(cc, comp_uid, q);
+      const wgtKq = await fetchWgtKq(cc, comp_uid, q);
+      lines = linesIn
+        .map((ln, idx) => normalizeLine(ln, idx, defaultQw, wgtKq))
+        .filter((ln) => ln.item_code);
+      if (!lines.length) {
+        const err = new Error('Enter at least one item line.');
+        err.status = 400;
+        throw err;
+      }
+      for (const ln of lines) {
+        await assertItemCode(cc, ln.item_code, comp_uid, q);
+      }
+      if (mode === 'new' || !so_no) {
+        so_no = await fetchNextSoNo(cc, comp_uid, q);
+      }
+      header.so_no = so_no;
       await q(
         `DELETE FROM SORDER WHERE COMP_CODE = :comp_code AND TYPE = :type AND SO_NO = :so_no`,
         { comp_code: cc, type: SO_TYPE, so_no }
@@ -933,9 +925,16 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
           dr_amt: header.dr_amt,
         });
       }
+      saved = await loadSalesOrder(cc, comp_uid, so_no, sdt, q);
     });
 
-    return { ok: true, so_no, so_date: formatDateOut(sdt), message: 'Sales order saved.' };
+    return {
+      ok: true,
+      so_no,
+      so_date: formatDateOut(sdt),
+      message: 'Sales order saved.',
+      ...(saved || {}),
+    };
   }
 
   async function deleteSalesOrder(comp_code, comp_uid, so_no, so_date, user_name) {
@@ -956,7 +955,7 @@ function createSalesOrder({ runQuery, parseDateOnly, withCompTransaction, runHub
     }
     await runInCompTx(comp_uid, async (exec) => {
       const q = makeQuery(comp_uid, exec);
-      const existing = await loadSalesOrder(cc, comp_uid, no, so_date).catch(() => null);
+      const existing = await loadSalesOrder(cc, comp_uid, no, so_date, q).catch(() => null);
       if (!existing) {
         const err = new Error('Sales order not found.');
         err.status = 404;

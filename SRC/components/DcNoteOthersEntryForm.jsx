@@ -776,7 +776,11 @@ export default function DcNoteOthersEntryForm({
       const { data } = await axios.post(`${apiBase}/api/dc-note`, payload, reqOpts);
       const savedNo = data?.r_no || header.r_no;
       const savedDate = data?.r_date || header.r_date;
-      await loadBill(savedNo, savedDate);
+      if (data?.header && Array.isArray(data?.lines)) {
+        applyLoaded(data);
+      } else {
+        await loadBill(savedNo, savedDate);
+      }
       window.alert(data.message || `${title} saved.`);
       setMode('view');
       window.setTimeout(() => newBtnRef.current?.focus(), 80);

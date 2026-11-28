@@ -174,13 +174,11 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
   }
 
   /** VFP G_WGTKQ from DEFVALUE.WGT_K_Q — K = weight×rate/100, Q = weight×rate. */
-  async function fetchWgtKq(comp_code, comp_uid) {
+  async function fetchWgtKq(comp_code, comp_uid, query) {
     try {
-      const rows = await runQuery(
-        `SELECT NVL(WGT_K_Q, 'K') AS WGT_K_Q FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-        { comp_code: Number(comp_code) || 0 },
-        comp_uid
-      );
+      const sql = `SELECT NVL(WGT_K_Q, 'K') AS WGT_K_Q FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`;
+      const binds = { comp_code: Number(comp_code) || 0 };
+      const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
       const v = String(rows?.[0]?.WGT_K_Q ?? rows?.[0]?.wgt_k_q ?? 'K')
         .trim()
         .toUpperCase()
@@ -474,15 +472,13 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
     return mapped.filter((r) => String(r.remarks || '').toUpperCase().includes(remarksFilter));
   }
 
-  async function assertMasterCode(comp_code, code, comp_uid, label) {
+  async function assertMasterCode(comp_code, code, comp_uid, label, query) {
     const cc = Number(comp_code) || 0;
     const c = normCode(code);
     if (!c) return null;
-    const rows = await runQuery(
-      `SELECT CODE, NAME, CITY FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`,
-      { comp_code: cc, code: c },
-      comp_uid
-    );
+    const sql = `SELECT CODE, NAME, CITY FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`;
+    const binds = { comp_code: cc, code: c };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`${label || 'Account'} "${c}" not found in master.`);
@@ -496,7 +492,7 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
     };
   }
 
-  async function assertItemCode(comp_code, item_code, comp_uid) {
+  async function assertItemCode(comp_code, item_code, comp_uid, query) {
     const cc = Number(comp_code) || 0;
     const ic = Number(item_code) || 0;
     if (!ic) {
@@ -504,11 +500,9 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
       err.status = 400;
       throw err;
     }
-    const rows = await runQuery(
-      `SELECT ITEM_CODE, ITEM_NAME FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`,
-      { comp_code: cc, item_code: ic },
-      comp_uid
-    );
+    const sql = `SELECT ITEM_CODE, ITEM_NAME FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`;
+    const binds = { comp_code: cc, item_code: ic };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     if (!rows?.[0]) {
       const err = new Error(`Item ${ic} not found in item master.`);
       err.status = 400;
@@ -518,18 +512,16 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
   }
 
   /** VFP mainform: SELECT MAX(BILL_NO)+1 FROM SALE WHERE COMP_CODE AND TYPE. */
-  async function fetchNextBillNo(comp_code, comp_uid, dcType) {
+  async function fetchNextBillNo(comp_code, comp_uid, dcType, query) {
     const cc = Number(comp_code) || 0;
-    const rows = await runQuery(
-      `SELECT NVL(MAX(BILL_NO), 0) + 1 AS NEXT_NO FROM SALE WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type)`,
-      { comp_code: cc, type: dcType },
-      comp_uid
-    );
+    const sql = `SELECT NVL(MAX(BILL_NO), 0) + 1 AS NEXT_NO FROM SALE WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type)`;
+    const binds = { comp_code: cc, type: dcType };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_NO ?? rows?.[0]?.next_no ?? 1) || 1;
   }
 
   /** VFP DR ch_no LostFocus — Ref.No. must exist on a saved DC. */
-  async function assertDcRefExists(comp_code, comp_uid, ch_no) {
+  async function assertDcRefExists(comp_code, comp_uid, ch_no, query) {
     const cc = Number(comp_code) || 0;
     const ref = String(ch_no ?? '').trim();
     if (!ref) {
@@ -537,12 +529,10 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
       err.status = 400;
       throw err;
     }
-    const rows = await runQuery(
-      `SELECT COUNT(*) AS CNT FROM SALE
-       WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = 'DC' AND TRIM(TO_CHAR(CH_NO)) = TRIM(:ch_no)`,
-      { comp_code: cc, ch_no: ref },
-      comp_uid
-    );
+    const refSql = `SELECT COUNT(*) AS CNT FROM SALE
+       WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = 'DC' AND TRIM(TO_CHAR(CH_NO)) = TRIM(:ch_no)`;
+    const refBinds = { comp_code: cc, ch_no: ref };
+    const rows = query ? await query(refSql, refBinds) : await runQuery(refSql, refBinds, comp_uid);
     const cnt = Number(rows?.[0]?.CNT ?? rows?.[0]?.cnt ?? 0) || 0;
     if (!cnt) {
       const err = new Error(`Ref. Challan No. "${ref}" not found on any Dispatch Challan.`);
@@ -552,7 +542,7 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
     return ref;
   }
 
-  async function loadDispatchChallan(comp_code, comp_uid, dcType, bill_no, b_type) {
+  async function loadDispatchChallan(comp_code, comp_uid, dcType, bill_no, b_type, query) {
     const cc = Number(comp_code) || 0;
     const no = Number(bill_no) || 0;
     if (!no) {
@@ -595,7 +585,8 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
         AND A.BILL_NO = :bill_no
         AND NVL(TRIM(A.B_TYPE), 'N') = NVL(TRIM(:b_type), 'N')
       ORDER BY A.TRN_NO`;
-    const rows = await runQuery(sql, { comp_code: cc, type: dcType, bill_no: no, b_type: bt }, comp_uid);
+    const loadBinds = { comp_code: cc, type: dcType, bill_no: no, b_type: bt };
+    const rows = query ? await query(sql, loadBinds) : await runQuery(sql, loadBinds, comp_uid);
     if (!rows?.length) {
       const err = new Error(`${dcType === 'DR' ? 'DC Return' : 'Dispatch Challan'} ${no} not found.`);
       err.status = 404;
@@ -1015,38 +1006,14 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
       err.status = 400;
       throw err;
     }
-    await assertMasterCode(cc, party, comp_uid, 'Party');
     const bk = normCode(body.bk_code ?? body.BK_CODE);
-    if (bk) await assertMasterCode(cc, bk, comp_uid, 'Broker');
-
-    const wgtKq = await fetchWgtKq(cc, comp_uid);
     const linesIn = Array.isArray(body.lines) ? body.lines : [];
-    const lines = linesIn.map((ln, idx) => normalizeLine(ln, idx, wgtKq)).filter((ln) => ln.item_code);
-    if (!lines.length) {
-      const err = new Error('Enter at least one item line.');
-      err.status = 400;
-      throw err;
-    }
-    for (const ln of lines) {
-      await assertItemCode(cc, ln.item_code, comp_uid);
-    }
-
     const b_type = String(body.b_type ?? 'N').trim().toUpperCase().slice(0, 1) || 'N';
     let bill_no = Number(body.bill_no ?? body.BILL_NO ?? 0) || 0;
-    if (mode === 'new' || !bill_no) {
-      bill_no = await fetchNextBillNo(cc, comp_uid, dcType);
-    }
-
-    // VFP: DC → CH_NO = BILL_NO (field disabled); DR → user-entered Ref.No. must exist on a DC.
-    let ch_no;
-    if (dcType === 'DC') {
-      ch_no = bill_no;
-    } else {
-      const ref = await assertDcRefExists(cc, comp_uid, body.ch_no ?? body.CH_NO);
-      ch_no = Number(ref) || 0;
-    }
-
-    const bill_amt = Math.round(lines.reduce((s, ln) => s + num(ln.amount), 0) * 100) / 100;
+    let ch_no = 0;
+    let lines = [];
+    let bill_amt = 0;
+    let saved = null;
     const header = {
       gr_no: String(body.gr_no ?? body.GR_NO ?? '').trim().slice(0, 25),
       truck_no: String(body.truck_no ?? body.TRUCK_NO ?? '').trim().toUpperCase().slice(0, 25),
@@ -1062,6 +1029,28 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
 
     await runInCompTx(comp_uid, async (exec) => {
       const q = makeQuery(comp_uid, exec);
+      await assertMasterCode(cc, party, comp_uid, 'Party', q);
+      if (bk) await assertMasterCode(cc, bk, comp_uid, 'Broker', q);
+      const wgtKq = await fetchWgtKq(cc, comp_uid, q);
+      lines = linesIn.map((ln, idx) => normalizeLine(ln, idx, wgtKq)).filter((ln) => ln.item_code);
+      if (!lines.length) {
+        const err = new Error('Enter at least one item line.');
+        err.status = 400;
+        throw err;
+      }
+      for (const ln of lines) {
+        await assertItemCode(cc, ln.item_code, comp_uid, q);
+      }
+      if (mode === 'new' || !bill_no) {
+        bill_no = await fetchNextBillNo(cc, comp_uid, dcType, q);
+      }
+      if (dcType === 'DC') {
+        ch_no = bill_no;
+      } else {
+        const ref = await assertDcRefExists(cc, comp_uid, body.ch_no ?? body.CH_NO, q);
+        ch_no = Number(ref) || 0;
+      }
+      bill_amt = Math.round(lines.reduce((s, ln) => s + num(ln.amount), 0) * 100) / 100;
       // VFP mydel + re-insert
       await q(
         `DELETE FROM SALE
@@ -1127,6 +1116,7 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
           cost_code: ln.cost_code,
         });
       }
+      saved = await loadDispatchChallan(cc, comp_uid, dcType, bill_no, b_type, q);
     });
 
     return {
@@ -1136,6 +1126,7 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
       dc_type: dcType,
       bill_amt,
       message: `${dcType === 'DR' ? 'DC Return' : 'Dispatch Challan'} saved.`,
+      ...(saved || {}),
     };
   }
 
@@ -1151,7 +1142,7 @@ function createDispatchChallan({ runQuery, parseDateOnly, withCompTransaction, r
     const bt = String(b_type ?? 'N').trim() || 'N';
     await runInCompTx(comp_uid, async (exec) => {
       const q = makeQuery(comp_uid, exec);
-      const existing = await loadDispatchChallan(cc, comp_uid, dcType, no, bt).catch(() => null);
+      const existing = await loadDispatchChallan(cc, comp_uid, dcType, no, bt, q).catch(() => null);
       if (!existing) {
         const err = new Error(`${dcType === 'DR' ? 'DC Return' : 'Dispatch Challan'} not found.`);
         err.status = 404;

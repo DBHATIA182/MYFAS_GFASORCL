@@ -1150,7 +1150,7 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
   }
 
   /** VFP Validate — every non-blank A/c code must exist in MASTER. */
-  async function assertPurchaseMasterCodesExist(comp_code, comp_uid, checks) {
+  async function assertPurchaseMasterCodesExist(comp_code, comp_uid, checks, query) {
     const list = Array.isArray(checks) ? checks : [];
     const unique = [];
     const seen = new Set();
@@ -1170,14 +1170,11 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
         binds[`c${idx}`] = code;
         return `TRIM(UPPER(:c${idx}))`;
       });
-      const rows = await runQuery(
-        `SELECT TRIM(CODE) AS CODE
+      const masterSql = `SELECT TRIM(CODE) AS CODE
            FROM MASTER
           WHERE COMP_CODE = :comp_code
-            AND TRIM(UPPER(CODE)) IN (${ph.join(', ')})`,
-        binds,
-        comp_uid
-      );
+            AND TRIM(UPPER(CODE)) IN (${ph.join(', ')})`;
+      const rows = query ? await query(masterSql, binds) : await runQuery(masterSql, binds, comp_uid);
       for (const r of rows || []) {
         found.add(normCode(r.CODE ?? r.code));
       }
@@ -1259,10 +1256,9 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
     return perms;
   }
 
-  async function fetchPurchaseDefContext(comp_code, comp_uid) {
+  async function fetchPurchaseDefContext(comp_code, comp_uid, query) {
     try {
-      const rows = await runQuery(
-        `SELECT NVL(PUR_EXP, 'N') AS PUR_EXP,
+      const defSql = `SELECT NVL(PUR_EXP, 'N') AS PUR_EXP,
                 NVL(PUR_EXP_TYPE, 0) AS PUR_EXP_TYPE,
                 NVL(PUR_DEBIT_NOTE_EXP_TYPE, 0) AS PUR_DEBIT_NOTE_EXP_TYPE,
                 NVL(PUR_ORDER_TYPE, 'N') AS PUR_ORDER_TYPE,
@@ -1291,10 +1287,9 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
                 NVL(SGST_CODE, '') AS SGST_CODE,
                 NVL(IGST_CODE, '') AS IGST_CODE,
                 NVL(BOMBAY_DHARA, '0') AS BOMBAY_DHARA
-         FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-        { comp_code: Number(comp_code) || 0 },
-        comp_uid
-      );
+         FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`;
+      const defBinds = { comp_code: Number(comp_code) || 0 };
+      const rows = query ? await query(defSql, defBinds) : await runQuery(defSql, defBinds, comp_uid);
       const r = rows?.[0] || {};
       const yn = (v, def = 'N') => {
         const s = String(v ?? def).trim().toUpperCase();
@@ -1307,12 +1302,9 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
       };
       let tds_round_off_value = 0;
       try {
-        const tr = await runQuery(
-          `SELECT NVL(TDS_ROUND_OFF_VALUE, 0) AS TDS_ROUND_OFF_VALUE
-           FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-          { comp_code: Number(comp_code) || 0 },
-          comp_uid
-        );
+        const tdsSql = `SELECT NVL(TDS_ROUND_OFF_VALUE, 0) AS TDS_ROUND_OFF_VALUE
+           FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`;
+        const tr = query ? await query(tdsSql, defBinds) : await runQuery(tdsSql, defBinds, comp_uid);
         tds_round_off_value = num(tr?.[0]?.TDS_ROUND_OFF_VALUE ?? tr?.[0]?.tds_round_off_value);
       } catch {
         tds_round_off_value = 0;
@@ -1427,17 +1419,15 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
     }
   }
 
-  async function fetchNextRNo(comp_code, comp_uid, r_date, type = PU_TYPE) {
+  async function fetchNextRNo(comp_code, comp_uid, r_date, type = PU_TYPE, query) {
     const d = formatDateBind(r_date);
     if (!d) return 1;
-    const rows = await runQuery(
-      `SELECT NVL(MAX(R_NO), 0) + 1 AS NEXT_NO
+    const sql = `SELECT NVL(MAX(R_NO), 0) + 1 AS NEXT_NO
        FROM PURCHASE
        WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type)
-         AND TRUNC(R_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))`,
-      { comp_code: Number(comp_code) || 0, type, r_date: d },
-      comp_uid
-    );
+         AND TRUNC(R_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))`;
+    const binds = { comp_code: Number(comp_code) || 0, type, r_date: d };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_NO ?? rows?.[0]?.next_no ?? 1) || 1;
   }
 
@@ -1612,20 +1602,18 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
     };
   }
 
-  async function loadPurexpDet(comp_code, comp_uid, type, r_date, r_no) {
+  async function loadPurexpDet(comp_code, comp_uid, type, r_date, r_no, query) {
     const d = formatDateBind(r_date);
     if (!d) return [];
     try {
-      const rows = await runQuery(
-        `SELECT TRN_NO, EXP_NAME, EXP_RATE, CAL_TYPE, AMOUNT, CODE
+      const detSql = `SELECT TRN_NO, EXP_NAME, EXP_RATE, CAL_TYPE, AMOUNT, CODE
          FROM PUREXP_DET
          WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type)
            AND TRUNC(R_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))
            AND R_NO = :r_no
-         ORDER BY TRN_NO, EXP_NAME`,
-        { comp_code: Number(comp_code) || 0, type, r_date: d, r_no: Number(r_no) || 0 },
-        comp_uid
-      );
+         ORDER BY TRN_NO, EXP_NAME`;
+      const detBinds = { comp_code: Number(comp_code) || 0, type, r_date: d, r_no: Number(r_no) || 0 };
+      const rows = query ? await query(detSql, detBinds) : await runQuery(detSql, detBinds, comp_uid);
       return (rows || []).map((r) => {
         const rawTrn = Number(r.TRN_NO ?? r.trn_no ?? 0) || 0;
         const trn_no = rawTrn >= 1000 ? Math.floor(rawTrn / 1000) : rawTrn;
@@ -1643,7 +1631,7 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
     }
   }
 
-  async function loadPurchaseBill(comp_code, comp_uid, type, r_date, r_no) {
+  async function loadPurchaseBill(comp_code, comp_uid, type, r_date, r_no, query) {
     const typ = String(type ?? PU_TYPE).trim();
     const d = formatDateBind(r_date);
     const no = Number(r_no) || 0;
@@ -1652,8 +1640,7 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
       err.status = 400;
       throw err;
     }
-    const rows = await runQuery(
-      `SELECT A.*,
+    const loadSql = `SELECT A.*,
               P.NAME AS PARTY_NAME, P.CITY AS PARTY_CITY, P.GST_NO, P.PAN,
               BK.NAME AS BK_NAME,
               G.GOD_NAME,
@@ -1672,10 +1659,9 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
        WHERE A.COMP_CODE = :comp_code AND TRIM(A.TYPE) = TRIM(:type)
          AND TRUNC(A.R_DATE) = TRUNC(TO_DATE(:r_date, 'DD-MM-YYYY'))
          AND A.R_NO = :r_no
-       ORDER BY A.TRN_NO`,
-      { comp_code: Number(comp_code) || 0, type: typ, r_date: d, r_no: no },
-      comp_uid
-    );
+       ORDER BY A.TRN_NO`;
+    const loadBinds = { comp_code: Number(comp_code) || 0, type: typ, r_date: d, r_no: no };
+    const rows = query ? await query(loadSql, loadBinds) : await runQuery(loadSql, loadBinds, comp_uid);
     if (!rows?.length) {
       const err = new Error('Purchase bill not found.');
       err.status = 404;
@@ -1683,7 +1669,7 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
     }
     const header = mapHeaderFromRow(rows[0]);
     const lines = rows.map((r, idx) => mapLineFromRow(r, idx));
-    const line_expenses = await loadPurexpDet(comp_code, comp_uid, typ, d, no);
+    const line_expenses = await loadPurexpDet(comp_code, comp_uid, typ, d, no, query);
     return { ok: true, header, lines, line_expenses };
   }
 
@@ -2072,7 +2058,6 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
       throw err;
     }
     const typ = String(body.type ?? body.TYPE ?? PU_TYPE).trim() || PU_TYPE;
-    const ctx = await fetchPurchaseDefContext(cc, comp_uid);
 
     const rDate = parseDateOnly(body.r_date ?? body.R_DATE);
     if (!rDate) {
@@ -2088,6 +2073,10 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
       throw err;
     }
 
+    return runInCompTx(comp_uid, async (exec) => {
+      const q = makeQuery(comp_uid, exec);
+      const ctx = await fetchPurchaseDefContext(cc, comp_uid, q);
+
     const linesIn = Array.isArray(body.lines) ? body.lines : [];
     const lines = linesIn.map((ln, idx) => normalizeLine(ln, idx, ctx)).filter((ln) => ln.item_code);
     if (!lines.length) {
@@ -2099,7 +2088,7 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
     let r_no = Number(body.r_no ?? body.R_NO ?? 0) || 0;
     const rDateBind = formatDateBind(rDate);
     if (mode === 'new' || !r_no) {
-      r_no = await fetchNextRNo(cc, comp_uid, rDate, typ);
+      r_no = await fetchNextRNo(cc, comp_uid, rDate, typ, q);
     }
 
     const footer = body.footer && typeof body.footer === 'object' ? body.footer : body;
@@ -2221,7 +2210,8 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
     await assertPurchaseMasterCodesExist(
       cc,
       comp_uid,
-      collectPurchaseMasterCodeChecks(header, lines, lineExpenses)
+      collectPurchaseMasterCodeChecks(header, lines, lineExpenses),
+      q
     );
     const partyName = String(body.party_name ?? body.PARTY_NAME ?? '').trim().slice(0, 50);
     const totQ = lines.reduce((s, ln) => s + num(ln.qnty), 0);
@@ -2233,8 +2223,6 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
     const computer = 'WEB';
     const ent_time = entTimeNow();
 
-    await runInCompTx(comp_uid, async (exec) => {
-      const q = makeQuery(comp_uid, exec);
       await deletePurchaseRelated(q, { comp_code: cc, type: typ, r_date: rDateBind, r_no });
 
       for (const ln of lines) {
@@ -2502,16 +2490,16 @@ function createPurchaseBill({ runQuery, parseDateOnly, withCompTransaction, runH
         detail: billDetail,
         ctx,
       });
-    });
 
-    const saved = await loadPurchaseBill(cc, comp_uid, typ, rDateBind, r_no);
-    return {
-      ok: true,
-      message: `Purchase Bill No. ${r_no} saved.`,
-      r_no,
-      r_date: rDateBind,
-      ...saved,
-    };
+      const saved = await loadPurchaseBill(cc, comp_uid, typ, rDateBind, r_no, q);
+      return {
+        ok: true,
+        message: `Purchase Bill No. ${r_no} saved.`,
+        r_no,
+        r_date: rDateBind,
+        ...saved,
+      };
+    });
   }
 
   async function deletePurchaseBill(comp_code, comp_uid, body, req) {

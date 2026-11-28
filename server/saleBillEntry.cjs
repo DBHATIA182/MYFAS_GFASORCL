@@ -262,13 +262,14 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
   // DEFVALUE-driven globals (company-wide; GFASORCL keeps these on DEFVALUE,
   // not per-year COMPDET like some sibling installs).
   // ---------------------------------------------------------------------
-  async function fetchDefvalueCol(comp_code, comp_uid, col, fallback) {
+  async function fetchDefvalueCol(comp_code, comp_uid, col, fallback, query) {
+    const run = query
+      ? (sql, binds) => query(sql, binds)
+      : (sql, binds) => runQuery(sql, binds, comp_uid, { suppressDbErrorLog: true });
     try {
-      const rows = await runQuery(
+      const rows = await run(
         `SELECT NVL(${col}, :fallback) AS V FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-        { comp_code: Number(comp_code) || 0, fallback },
-        comp_uid,
-        { suppressDbErrorLog: true }
+        { comp_code: Number(comp_code) || 0, fallback }
       );
       const v = rows?.[0]?.V ?? rows?.[0]?.v;
       return v == null ? fallback : v;
@@ -277,11 +278,22 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
     }
   }
 
-  async function fetchSaleDefFlags(comp_code, comp_uid) {
+  async function fetchSaleDefFlags(comp_code, comp_uid, query) {
     const cc = Number(comp_code) || 0;
+    const run = query
+      ? (sql, binds) => query(sql, binds)
+      : (sql, binds) => runQuery(sql, binds, comp_uid, { suppressDbErrorLog: true });
+    const readCols = async (pairs) => {
+      if (query) {
+        const out = [];
+        for (const [col, fb] of pairs) out.push(await fetchDefvalueCol(cc, comp_uid, col, fb, query));
+        return out;
+      }
+      return Promise.all(pairs.map(([col, fb]) => fetchDefvalueCol(cc, comp_uid, col, fb)));
+    };
     // Fast path: one round trip. Falls back to per-column safe reads when any column is missing.
     try {
-      const rows = await runQuery(
+      const rows = await run(
         `SELECT NVL(WGT_K_Q, 'K') AS WGT_K_Q,
                 NVL(SALE_ORDER_TYPE, 'B') AS SALE_ORDER_TYPE,
                 NVL(RATE_CHK, 'N') AS RATE_CHK,
@@ -312,19 +324,17 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
                 NVL(TDS_CODE, ' ') AS TDS_CODE,
                 NVL(SALE_BILL_INIT, ' ') AS SALE_BILL_INIT
          FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-        { comp_code: cc },
-        comp_uid,
-        { suppressDbErrorLog: true }
+        { comp_code: cc }
       );
       const r = rows?.[0];
       if (!r) throw new Error('no defvalue row');
       const yn = (v, d = 'N') => (String(v ?? d).trim().toUpperCase() === 'Y' ? 'Y' : 'N');
       const wgtRaw = String(r.WGT_K_Q ?? r.wgt_k_q ?? 'K').trim().toUpperCase().slice(0, 1) || 'K';
-      const [negStock, negStockQw, daneLessPaploo, kiranaExp] = await Promise.all([
-        fetchDefvalueCol(cc, comp_uid, 'NEG_STOCK', 'N'),
-        fetchDefvalueCol(cc, comp_uid, 'NEG_STOCK_QW', 'Q'),
-        fetchDefvalueCol(cc, comp_uid, 'DANE_LESS_PAPLOO', 'N'),
-        fetchDefvalueCol(cc, comp_uid, 'KIRANA_EXP', 'N'),
+      const [negStock, negStockQw, daneLessPaploo, kiranaExp] = await readCols([
+        ['NEG_STOCK', 'N'],
+        ['NEG_STOCK_QW', 'Q'],
+        ['DANE_LESS_PAPLOO', 'N'],
+        ['KIRANA_EXP', 'N'],
       ]);
       return {
         wgt_kq: ['K', 'Q', 'X', 'W'].includes(wgtRaw) ? wgtRaw : 'K',
@@ -391,27 +401,27 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         oth_cd3,
         oth_cd4,
         oth_cd5,
-      ] = await Promise.all([
-        fetchDefvalueCol(cc, comp_uid, 'WGT_K_Q', 'K'),
-        fetchDefvalueCol(cc, comp_uid, 'SALE_ORDER_TYPE', 'B'),
-        fetchDefvalueCol(cc, comp_uid, 'CGST_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'SGST_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'IGST_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'NEG_STOCK', 'N'),
-        fetchDefvalueCol(cc, comp_uid, 'NEG_STOCK_QW', 'Q'),
-        fetchDefvalueCol(cc, comp_uid, 'DANE_LESS_PAPLOO', 'N'),
-        fetchDefvalueCol(cc, comp_uid, 'KIRANA_EXP', 'N'),
-        fetchDefvalueCol(cc, comp_uid, 'LAB_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'FGT_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'INS_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'DALALI_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'COMM_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'ARH_CODE', ''),
-        fetchDefvalueCol(cc, comp_uid, 'OTH_CD1', ''),
-        fetchDefvalueCol(cc, comp_uid, 'OTH_CD2', ''),
-        fetchDefvalueCol(cc, comp_uid, 'OTH_CD3', ''),
-        fetchDefvalueCol(cc, comp_uid, 'OTH_CD4', ''),
-        fetchDefvalueCol(cc, comp_uid, 'OTH_CD5', ''),
+      ] = await readCols([
+        ['WGT_K_Q', 'K'],
+        ['SALE_ORDER_TYPE', 'B'],
+        ['CGST_CODE', ''],
+        ['SGST_CODE', ''],
+        ['IGST_CODE', ''],
+        ['NEG_STOCK', 'N'],
+        ['NEG_STOCK_QW', 'Q'],
+        ['DANE_LESS_PAPLOO', 'N'],
+        ['KIRANA_EXP', 'N'],
+        ['LAB_CODE', ''],
+        ['FGT_CODE', ''],
+        ['INS_CODE', ''],
+        ['DALALI_CODE', ''],
+        ['COMM_CODE', ''],
+        ['ARH_CODE', ''],
+        ['OTH_CD1', ''],
+        ['OTH_CD2', ''],
+        ['OTH_CD3', ''],
+        ['OTH_CD4', ''],
+        ['OTH_CD5', ''],
       ]);
       const wgtRaw = String(wgt_kq).trim().toUpperCase().slice(0, 1) || 'K';
       return {
@@ -453,17 +463,18 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
   }
 
   /** VFP SALE_B_TYPE — per-branch bill-no prefix override, when the table exists. */
-  async function fetchSaleBillTypeInit(comp_code, b_type, comp_uid) {
+  async function fetchSaleBillTypeInit(comp_code, b_type, comp_uid, query) {
     const cc = Number(comp_code) || 0;
     const bt = String(b_type ?? 'N').trim() || ' ';
+    const run = query
+      ? (sql, binds) => query(sql, binds)
+      : (sql, binds) => runQuery(sql, binds, comp_uid, { suppressDbErrorLog: true });
     try {
-      const rows = await runQuery(
+      const rows = await run(
         `SELECT SALE_BILL_INIT FROM SALE_B_TYPE
          WHERE COMP_CODE = :comp_code AND NVL(TRIM(GOD_B_TYPE), ' ') = NVL(TRIM(:b_type), ' ')
            AND ROWNUM = 1`,
-        { comp_code: cc, b_type: bt },
-        comp_uid,
-        { suppressDbErrorLog: true }
+        { comp_code: cc, b_type: bt }
       );
       const v = rows?.[0]?.SALE_BILL_INIT ?? rows?.[0]?.sale_bill_init;
       return v != null ? String(v).trim() : '';
@@ -603,15 +614,16 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
   // ---------------------------------------------------------------------
   const tableColCache = new Map();
 
-  async function fetchTableColumns(table, comp_uid) {
+  async function fetchTableColumns(table, comp_uid, query) {
     const tbl = String(table).toUpperCase();
     const key = `${String(comp_uid ?? '_')}|${tbl}`;
     if (tableColCache.has(key)) return tableColCache.get(key);
-    const rows = await runQuery(
+    const run = query
+      ? (sql, binds) => query(sql, binds)
+      : (sql, binds) => runQuery(sql, binds, comp_uid, { suppressDbErrorLog: true });
+    const rows = await run(
       `SELECT COLUMN_NAME FROM USER_TAB_COLUMNS WHERE TABLE_NAME = :tbl`,
-      { tbl },
-      comp_uid,
-      { suppressDbErrorLog: true }
+      { tbl }
     ).catch(() => []);
     const cols = new Set(
       (rows || []).map((r) => String(r.COLUMN_NAME ?? r.column_name ?? '').trim().toUpperCase())
@@ -684,17 +696,15 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
   // ---------------------------------------------------------------------
   // Next bill no / invoice-no preview.
   // ---------------------------------------------------------------------
-  async function fetchNextBillNo(comp_code, comp_uid, type, b_type) {
+  async function fetchNextBillNo(comp_code, comp_uid, type, b_type, query) {
     const cc = Number(comp_code) || 0;
     const t = String(type ?? SL_TYPE).trim().toUpperCase();
     const bt = String(b_type ?? 'N').trim() || 'N';
-    const rows = await runQuery(
-      `SELECT NVL(MAX(BILL_NO), 0) + 1 AS NEXT_NO FROM SALE
+    const sql = `SELECT NVL(MAX(BILL_NO), 0) + 1 AS NEXT_NO FROM SALE
        WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type)
-         AND NVL(TRIM(B_TYPE), 'N') = NVL(TRIM(:b_type), 'N')`,
-      { comp_code: cc, type: t, b_type: bt },
-      comp_uid
-    );
+         AND NVL(TRIM(B_TYPE), 'N') = NVL(TRIM(:b_type), 'N')`;
+    const binds = { comp_code: cc, type: t, b_type: bt };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_NO ?? rows?.[0]?.next_no ?? 1) || 1;
   }
 
@@ -879,15 +889,13 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
   // ---------------------------------------------------------------------
   // Master / item validation.
   // ---------------------------------------------------------------------
-  async function assertMasterCode(comp_code, code, comp_uid, label) {
+  async function assertMasterCode(comp_code, code, comp_uid, label, query) {
     const cc = Number(comp_code) || 0;
     const c = normCode(code);
     if (!c) return null;
-    const rows = await runQuery(
-      `SELECT CODE, NAME, CITY FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`,
-      { comp_code: cc, code: c },
-      comp_uid
-    );
+    const sql = `SELECT CODE, NAME, CITY FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`;
+    const binds = { comp_code: cc, code: c };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`${label || 'Account'} "${c}" not found in master.`);
@@ -897,21 +905,25 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
     return row;
   }
 
-  async function assertItemCode(comp_code, item_code, comp_uid) {
+  async function assertItemCodes(comp_code, itemCodes, comp_uid, query) {
     const cc = Number(comp_code) || 0;
-    const ic = Number(item_code) || 0;
-    if (!ic) {
+    const ids = [...new Set((itemCodes || []).map((v) => Number(v) || 0).filter((n) => n > 0))];
+    if (!ids.length) {
       const err = new Error('Item code is required on each line.');
       err.status = 400;
       throw err;
     }
-    const rows = await runQuery(
-      `SELECT ITEM_CODE FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`,
-      { comp_code: cc, item_code: ic },
-      comp_uid
-    );
-    if (!rows?.[0]) {
-      const err = new Error(`Item ${ic} not found in item master.`);
+    const binds = { comp_code: cc };
+    const placeholders = ids.map((id, i) => {
+      binds[`i${i}`] = id;
+      return `:i${i}`;
+    });
+    const sql = `SELECT ITEM_CODE FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE IN (${placeholders.join(', ')})`;
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
+    const found = new Set((rows || []).map((r) => Number(r.ITEM_CODE ?? r.item_code) || 0));
+    const missing = ids.find((id) => !found.has(id));
+    if (missing) {
+      const err = new Error(`Item ${missing} not found in item master.`);
       err.status = 400;
       throw err;
     }
@@ -1120,17 +1132,18 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
   }
 
   /**
-   * sale_exp SBhlp — export return asks which SE invoice the return is against.
-   * Lines of TYPE='SE' for the party. Optional bill_no + b_type (SB_NO LostFocus).
+   * SBhlp — return asks which original invoice it is against.
+   * ER: TYPE='SE' (sale_exp). CN: TYPE='SL' (cnadd). Optional bill_no + b_type.
    */
-  async function fetchExportAgainstInvoices(comp_code, comp_uid, { code, bill_no, b_type } = {}) {
+  async function fetchExportAgainstInvoices(comp_code, comp_uid, { code, bill_no, b_type, sale_type } = {}) {
     const party = normCode(code);
     if (!party) {
       const err = new Error('Enter the party first.');
       err.status = 400;
       throw err;
     }
-    const binds = { comp_code: Number(comp_code) || 0, code: party };
+    const saleType = String(sale_type || 'SE').trim().toUpperCase() === 'SL' ? 'SL' : 'SE';
+    const binds = { comp_code: Number(comp_code) || 0, code: party, sale_type: saleType };
     let extra = '';
     const billNo = Number(bill_no) || 0;
     if (billNo > 0) {
@@ -1152,7 +1165,7 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         LEFT JOIN MASTER K ON A.COMP_CODE = K.COMP_CODE AND TRIM(A.BK_CODE) = TRIM(K.CODE)
         LEFT JOIN MASTER S ON A.COMP_CODE = S.COMP_CODE AND TRIM(A.SUP_CODE) = TRIM(S.CODE)
        WHERE A.COMP_CODE = :comp_code
-         AND TRIM(A.TYPE) = 'SE'
+         AND TRIM(A.TYPE) = :sale_type
          AND TRIM(A.CODE) = TRIM(:code)
          ${extra}
        ORDER BY A.BILL_DATE, A.BILL_NO, A.B_TYPE, A.TRN_NO`;
@@ -1351,21 +1364,38 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
       throw err;
     }
 
-    const compdet = await fetchCompdetRow(cc, comp_uid);
-    const fyCheck = assertBillDateInFinancialYear(bill_date, compdet);
-    if (!fyCheck.ok) {
-      const err = new Error(fyCheck.error);
-      err.status = 400;
-      throw err;
-    }
-    const cy = Number(comp_year) || Number(rowValueCI(compdet, 'comp_year')) || 0;
-    const gFinYear = computeGFinYear(compdet);
-
     const saved = await runInCompTx(comp_uid, async (exec) => {
       const q = makeQuery(comp_uid, exec);
 
+      let compdet = null;
+      try {
+        const exact = await q(
+          `SELECT * FROM compdet WHERE comp_code = :comp_code AND TRIM(TO_CHAR(comp_uid)) = :comp_uid AND ROWNUM = 1`,
+          { comp_code: cc, comp_uid: String(comp_uid ?? '').trim() }
+        );
+        compdet = exact?.[0] || null;
+        if (!compdet) {
+          const latest = await q(
+            `SELECT * FROM (SELECT * FROM compdet WHERE comp_code = :comp_code ORDER BY comp_year DESC NULLS LAST) WHERE ROWNUM = 1`,
+            { comp_code: cc }
+          );
+          compdet = latest?.[0] || null;
+        }
+      } catch (err) {
+        if (!isLoginOptionalTableError(err)) throw err;
+      }
+      if (!compdet) compdet = await fetchCompdetRow(cc, comp_uid);
+      const fyCheck = assertBillDateInFinancialYear(bill_date, compdet);
+      if (!fyCheck.ok) {
+        const err = new Error(fyCheck.error);
+        err.status = 400;
+        throw err;
+      }
+      const cy = Number(comp_year) || Number(rowValueCI(compdet, 'comp_year')) || 0;
+      const gFinYear = computeGFinYear(compdet);
+
       if (mode === 'add' && !bill_no) {
-        bill_no = await fetchNextBillNo(cc, comp_uid, type, b_type);
+        bill_no = await fetchNextBillNo(cc, comp_uid, type, b_type, q);
       } else if (mode === 'add' && bill_no) {
         const exRows = await q(
           `SELECT COUNT(*) AS CNT FROM SALE WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type)
@@ -1391,9 +1421,9 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         err.status = 400;
         throw err;
       }
-      const partyRow = await assertMasterCode(cc, code, comp_uid, 'Party');
+      const partyRow = await assertMasterCode(cc, code, comp_uid, 'Party', q);
       const bk_code = normCode(hdr.bk_code ?? hdr.b_code ?? body.bk_code);
-      if (bk_code) await assertMasterCode(cc, bk_code, comp_uid, 'Broker');
+      if (bk_code) await assertMasterCode(cc, bk_code, comp_uid, 'Broker', q);
       const delv_code = normCode(hdr.delv_code) || code;
 
       const linesIn = Array.isArray(body.lines) ? body.lines : [];
@@ -1403,12 +1433,15 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         err.status = 400;
         throw err;
       }
-      for (const ln of linesFiltered) {
-        await assertItemCode(cc, ln.item_code ?? ln.ITEM_CODE, comp_uid);
-      }
+      await assertItemCodes(
+        cc,
+        linesFiltered.map((ln) => ln.item_code ?? ln.ITEM_CODE),
+        comp_uid,
+        q
+      );
 
-      const flags = await fetchSaleDefFlags(cc, comp_uid);
-      const initBt = await fetchSaleBillTypeInit(cc, b_type, comp_uid);
+      const flags = await fetchSaleDefFlags(cc, comp_uid, q);
+      const initBt = await fetchSaleBillTypeInit(cc, b_type, comp_uid, q);
       const sale_inv_no = computeSaleInvNo({
         b_type,
         billNoInt: bill_no,
@@ -1664,7 +1697,7 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         };
       });
 
-      const saleCols = await fetchTableColumns('SALE', comp_uid);
+      const saleCols = await fetchTableColumns('SALE', comp_uid, q);
       await insertSaleLines(q, bindRows, saleCols);
       await postSatelliteRows(q, {
         comp_code: cc,
@@ -1731,22 +1764,10 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         line_count: bindRows.length,
       };
     });
-    try {
-      const loaded = await loadSaleBill(cc, comp_uid, type, saved.bill_no, b_type);
-      return {
-        ...loaded,
-        ok: true,
-        mode: saved.mode,
-        bill_no: saved.bill_no,
-        sale_inv_no: saved.sale_inv_no,
-        message: `${saleSavedLabel(type)} No. ${saved.bill_no} saved.`,
-      };
-    } catch {
-      return {
-        ...saved,
-        message: `${saleSavedLabel(type)} No. ${saved.bill_no} saved.`,
-      };
-    }
+    return {
+      ...saved,
+      message: `${saleSavedLabel(type)} No. ${saved.bill_no} saved.`,
+    };
   }
 
   /** Column/value pairs for the SALE insert, in order. Optional (schema-risky) columns are tagged. */
@@ -2001,8 +2022,19 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         wgtSum += num(r.weight);
       }
     }
+    const cnBillDateTxt = String(osBillDate || bill_date || '').replace(/-/g, '/');
+    const cnHead = `Credit Note BillDate ${cnBillDateTxt} No.${osBillNo}${osBType}`;
+    const vfpNum = (n, width, dec) => {
+      const s = dec == null ? String(Math.round(num(n))) : num(n).toFixed(dec);
+      return s.padStart(width);
+    };
+    const cnLineDetail = (r) => {
+      const mw = num(r.weight) - num(r.dane_wgt) - num(r.paploo3);
+      const mrate = num(r.rate) - num(r.paploo1) - num(r.paploo2) - num(r.paploo4);
+      return `${cnHead}  ${vfpNum(r.item_code, 4)} ${vfpNum(r.lot, 4)} ${vfpNum(r.qnty, 6)} ${vfpNum(mw, 10, 3)} ${vfpNum(mrate, 8, 2)}`;
+    };
     const mdetail = (isCn
-      ? `Credit Note BillDate ${osBillDate} No.${osBillNo}${osBType}`
+      ? cnHead
       : isExport
         ? `Qty:${qtySum} Wgt:${wgtSum.toFixed(3)} Usd ${usdSum.toFixed(2)}`
         : `Bill No.${sale_inv_no} Dated ${bill_date}`
@@ -2139,14 +2171,16 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
       }
       const sc = acctCode(r.sup_code) || acctCode(r.s_code);
       if (crAmt === 0 || !sc) continue;
-      if (isEr) {
-        // sale_exp keeps the reversal in CR_AMT (negative) with DR_AMT 0, and stores the lot on the line.
+      if (isEr || isCn) {
+        // Return keeps the reversal in CR_AMT (negative) with DR_AMT 0, and stores the lot on the line.
+        // cnadd detail: Credit Note BillDate + original bill + item, lot, qty, weight, rate.
         await postLedger({
           lcode: sc,
           dr_amt: 0,
           cr_amt: crAmt,
           dc_code: code,
-          detail: '',
+          detail: isCn ? cnLineDetail(r) : '',
+          trnNo: isCn ? (Number(r.trn_no) || 1) : undefined,
           stock: {
             b_no: r.b_no,
             item_code: r.item_code,
@@ -2207,6 +2241,28 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
 
     const partySigned = Math.round(num(bill_amt) * sign * expFlip * 100) / 100;
     const partyBillAmt = Math.abs(partySigned);
+    let tb = 0;
+    let tk = 0;
+    let th = 0;
+    let tq = 0;
+    let tw = 0;
+    for (const r of bindRows) {
+      const qn = num(r.qnty);
+      tq += qn;
+      tw += num(r.weight);
+      const st = String(r.status || '').trim().toUpperCase();
+      if (st === 'K') tk += qn;
+      else if (st === 'H') th += qn;
+      else if (st === 'B') tb += qn;
+    }
+    const cnBrokDetail = `B ${vfpNum(tb, 5)} K ${vfpNum(tk, 5)} H ${vfpNum(th, 5)}`;
+    const lastLn = bindRows[bindRows.length - 1];
+    const lastRate = lastLn
+      ? num(lastLn.rate) - num(lastLn.paploo1) - num(lastLn.paploo2) - num(lastLn.paploo4)
+      : 0;
+    const cnPartyDetail = lastLn
+      ? `${cnLineDetail(lastLn)} ${vfpNum(tq, 6)} ${vfpNum(tw, 10, 3)} ${vfpNum(lastRate, 8, 2)}`
+      : cnHead;
 
     if (isEr) trn = 100;
     await postLedger({
@@ -2214,7 +2270,8 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
       dr_amt: partySigned > 0 ? partySigned : 0,
       cr_amt: partySigned < 0 ? Math.abs(partySigned) : 0,
       dc_code: bk_code || code,
-      detail: mdetail,
+      detail: isCn ? cnPartyDetail : mdetail,
+      trnNo: isCn ? 0 : undefined,
       billDate: isCn ? osBillDate : bill_date,
       billNo: isCn ? osBillNo : bill_no,
     });
@@ -2230,6 +2287,7 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         cr_amt: tdsSigned < 0 ? Math.abs(tdsSigned) : 0,
         dc_code: code,
         detail: `${mdetail} — ${tag}`,
+        trnNo: isCn ? 0 : undefined,
       });
       await postLedger({
         lcode: code,
@@ -2237,6 +2295,7 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         cr_amt: tdsSigned > 0 ? tdsSigned : 0,
         dc_code: bk_code || code,
         detail: `${mdetail} — ${tag}`,
+        trnNo: isCn ? 0 : undefined,
       });
     }
 
@@ -2250,6 +2309,7 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         cr_amt: a > 0 ? a : 0,
         dc_code: code,
         detail: `${mdetail} — ${tag}`,
+        trnNo: isCn ? 0 : undefined,
       });
     };
     await pushCrExpense(labcd, labour, 'Labour');
@@ -2270,7 +2330,8 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         dr_amt: brokSigned < 0 ? Math.abs(brokSigned) : 0,
         cr_amt: brokSigned > 0 ? brokSigned : 0,
         dc_code: code,
-        detail: `${mdetail} — Brokerage`,
+        detail: isCn ? cnBrokDetail : `${mdetail} — Brokerage`,
+        trnNo: isCn ? 0 : undefined,
       });
     }
     if (doDebitDalali) {
@@ -2280,7 +2341,8 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         dr_amt: dalaliSigned > 0 ? dalaliSigned : 0,
         cr_amt: dalaliSigned < 0 ? Math.abs(dalaliSigned) : 0,
         dc_code: brokerLc || code,
-        detail: `${mdetail} — Dalali`,
+        detail: isCn ? cnBrokDetail : `${mdetail} — Dalali`,
+        trnNo: isCn ? 0 : undefined,
       });
     }
 
@@ -2325,6 +2387,7 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         cr_amt: a > 0 ? a : 0,
         dc_code: code,
         detail: `${mdetail} — ${tag}`,
+        trnNo: isCn ? 0 : undefined,
       });
     };
     if (brokTrfYn) {
@@ -2341,11 +2404,11 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
     let postLotstock = true;
     if (isExport) {
       const stockType = String(
-        await fetchDefvalueCol(comp_code, comp_uid, 'EXPORT_STOCK_TYPE', '')
+        await fetchDefvalueCol(comp_code, comp_uid, 'EXPORT_STOCK_TYPE', '', q)
       ).trim().toUpperCase();
       if (stockType === 'C') {
         const cutoff = formatDateBind(
-          await fetchDefvalueCol(comp_code, comp_uid, 'EXPORT_STOCK_DATE', null)
+          await fetchDefvalueCol(comp_code, comp_uid, 'EXPORT_STOCK_DATE', null, q)
         );
         const billKey = dmyKey(bill_date);
         const cutKey = dmyKey(cutoff);
@@ -2813,11 +2876,26 @@ function createSaleBillEntry({ runQuery, parseDateOnly, withCompTransaction, run
         if (!comp_code || comp_uid == null) {
           return res.status(400).json({ error: 'comp_code and comp_uid are required' });
         }
-        const rows = await fetchExportAgainstInvoices(comp_code, comp_uid, { code, bill_no, b_type });
+        const rows = await fetchExportAgainstInvoices(comp_code, comp_uid, { code, bill_no, b_type, sale_type: 'SE' });
         res.json({ ok: true, rows });
       } catch (err) {
         const status = err.status || 500;
         if (status >= 500) console.error('❌ sale-bill-entry/export-invoices error:', err.message);
+        res.status(status).json({ error: err.message });
+      }
+    });
+
+    app.get('/api/sale-bill-entry/sale-invoices', async (req, res) => {
+      try {
+        const { comp_code, comp_uid, code, bill_no, b_type } = req.query;
+        if (!comp_code || comp_uid == null) {
+          return res.status(400).json({ error: 'comp_code and comp_uid are required' });
+        }
+        const rows = await fetchExportAgainstInvoices(comp_code, comp_uid, { code, bill_no, b_type, sale_type: 'SL' });
+        res.json({ ok: true, rows });
+      } catch (err) {
+        const status = err.status || 500;
+        if (status >= 500) console.error('❌ sale-bill-entry/sale-invoices error:', err.message);
         res.status(status).json({ error: err.message });
       }
     });

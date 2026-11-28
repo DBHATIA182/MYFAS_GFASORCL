@@ -57,20 +57,18 @@ function createExpVoucher({ runQuery, parseDateOnly, withCompTransaction }) {
     return s.slice(0, 200);
   }
 
-  async function fetchCtx(comp_code, comp_uid) {
+  async function fetchCtx(comp_code, comp_uid, query) {
     try {
-      const rows = await runQuery(
-        `SELECT NVL(CGST_CODE, '') AS CGST_CODE,
+      const sql = `SELECT NVL(CGST_CODE, '') AS CGST_CODE,
                 NVL(SGST_CODE, '') AS SGST_CODE,
                 NVL(IGST_CODE, '') AS IGST_CODE,
                 NVL(TCS_CODE, '') AS TCS_CODE,
                 NVL(NTDS_CODE, '') AS NTDS_CODE,
                 NVL(NTDS_NATURE, '') AS NTDS_NATURE,
                 NVL(NTDS_PER, 0) AS NTDS_PER
-         FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-        { comp_code: Number(comp_code) || 0 },
-        comp_uid
-      );
+         FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`;
+      const binds = { comp_code: Number(comp_code) || 0 };
+      const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
       const r = rows?.[0] || {};
       return {
         cgst_code: normCode(r.CGST_CODE ?? r.cgst_code),
@@ -94,31 +92,27 @@ function createExpVoucher({ runQuery, parseDateOnly, withCompTransaction }) {
     }
   }
 
-  async function fetchNextRNo(comp_code, comp_uid, r_date) {
+  async function fetchNextRNo(comp_code, comp_uid, r_date, query) {
     const d = formatDateBind(r_date);
-    const rows = await runQuery(
-      `SELECT NVL(MAX(R_NO), 0) + 1 AS NEXT_NO
+    const sql = `SELECT NVL(MAX(R_NO), 0) + 1 AS NEXT_NO
        FROM PURCHASE
        WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = :type
-         AND TRUNC(R_DATE) = TRUNC(:r_date)`,
-      { comp_code: Number(comp_code) || 0, type: EV_TYPE, r_date: d },
-      comp_uid
-    );
+         AND TRUNC(R_DATE) = TRUNC(:r_date)`;
+    const binds = { comp_code: Number(comp_code) || 0, type: EV_TYPE, r_date: d };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_NO ?? rows?.[0]?.next_no ?? 1) || 1;
   }
 
-  async function partyTotPur(comp_code, comp_uid, code) {
+  async function partyTotPur(comp_code, comp_uid, code, query) {
     if (!code) return 0;
     try {
-      const rows = await runQuery(
-        `SELECT NVL(SUM(NVL(CR_AMT, 0) - NVL(DR_AMT, 0)), 0) AS TOT
+      const sql = `SELECT NVL(SUM(NVL(CR_AMT, 0) - NVL(DR_AMT, 0)), 0) AS TOT
          FROM LEDGER
          WHERE COMP_CODE = :comp_code
            AND TRIM(CODE) = TRIM(:code)
-           AND TRIM(VR_TYPE) IN ('PU', 'EV')`,
-        { comp_code: Number(comp_code) || 0, code: normCode(code) },
-        comp_uid
-      );
+           AND TRIM(VR_TYPE) IN ('PU', 'EV')`;
+      const binds = { comp_code: Number(comp_code) || 0, code: normCode(code) };
+      const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
       return num(rows?.[0]?.TOT ?? rows?.[0]?.tot);
     } catch {
       return 0;
@@ -188,7 +182,7 @@ function createExpVoucher({ runQuery, parseDateOnly, withCompTransaction }) {
     };
   }
 
-  async function loadVoucher(comp_code, comp_uid, r_date, r_no) {
+  async function loadVoucher(comp_code, comp_uid, r_date, r_no, query) {
     const cc = Number(comp_code) || 0;
     const no = Number(r_no) || 0;
     const d = formatDateBind(r_date);
@@ -197,8 +191,7 @@ function createExpVoucher({ runQuery, parseDateOnly, withCompTransaction }) {
       err.status = 400;
       throw err;
     }
-    const rows = await runQuery(
-      `SELECT A.*,
+    const loadSql = `SELECT A.*,
               B.NAME AS PARTY_NAME, B.CITY, B.GST_NO, B.PAN,
               C.ITEM_NAME,
               D.NAME AS PUR_NAME,
@@ -214,17 +207,16 @@ function createExpVoucher({ runQuery, parseDateOnly, withCompTransaction }) {
          AND TRIM(A.TYPE) = :type
          AND TRUNC(A.R_DATE) = TRUNC(:r_date)
          AND A.R_NO = :r_no
-       ORDER BY A.TRN_NO`,
-      { comp_code: cc, type: EV_TYPE, r_date: d, r_no: no },
-      comp_uid
-    );
+       ORDER BY A.TRN_NO`;
+    const loadBinds = { comp_code: cc, type: EV_TYPE, r_date: d, r_no: no };
+    const rows = query ? await query(loadSql, loadBinds) : await runQuery(loadSql, loadBinds, comp_uid);
     if (!rows?.length) {
       const err = new Error('Expenses voucher not found.');
       err.status = 404;
       throw err;
     }
     const header = mapHeader(rows[0]);
-    header.tot_pur = await partyTotPur(cc, comp_uid, header.code);
+    header.tot_pur = await partyTotPur(cc, comp_uid, header.code, query);
     const lines = rows.map((r, i) => mapLine(r, i));
     return { ok: true, header, lines };
   }
@@ -322,11 +314,16 @@ function createExpVoucher({ runQuery, parseDateOnly, withCompTransaction }) {
     }
 
     let r_no = Number(body.r_no ?? body.R_NO ?? 0) || 0;
-    if (mode === 'new' || !r_no) {
-      r_no = await fetchNextRNo(cc, comp_uid, rDate);
-    }
+    return withCompTransaction(comp_uid, async (exec) => {
+      const q = async (sql, binds = {}) => {
+        const result = await exec(sql, binds);
+        return result?.rows ?? result;
+      };
+      if (mode === 'new' || !r_no) {
+        r_no = await fetchNextRNo(cc, comp_uid, rDate, q);
+      }
 
-    const ctx = await fetchCtx(cc, comp_uid);
+      const ctx = await fetchCtx(cc, comp_uid, q);
     const footer = body.footer && typeof body.footer === 'object' ? body.footer : body;
 
     const sumAmt = lines.reduce((s, ln) => s + num(ln.amount), 0);
@@ -381,7 +378,6 @@ function createExpVoucher({ runQuery, parseDateOnly, withCompTransaction }) {
     const now = new Date();
     const entTime = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
-    await withCompTransaction(comp_uid, async (exec) => {
       await deleteExisting(exec, cc, cy, rDateBind, r_no);
 
       let trn = 1;
@@ -696,14 +692,13 @@ function createExpVoucher({ runQuery, parseDateOnly, withCompTransaction }) {
           if (!/ORA-00942|ORA-00904/i.test(String(err.message || ''))) throw err;
         }
       }
+      const loaded = await loadVoucher(cc, comp_uid, formatDateOut(rDateBind), r_no, q);
+      return {
+        ...loaded,
+        message: `Expenses Voucher No. ${r_no} saved.`,
+        net_payable: netPayable,
+      };
     });
-
-    const loaded = await loadVoucher(cc, comp_uid, formatDateOut(rDateBind), r_no);
-    return {
-      ...loaded,
-      message: `Expenses Voucher No. ${r_no} saved.`,
-      net_payable: netPayable,
-    };
   }
 
   async function deleteVoucher(comp_code, comp_uid, r_date, r_no) {

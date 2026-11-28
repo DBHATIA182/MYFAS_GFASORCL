@@ -524,8 +524,13 @@ export default function PurchaseOrderEntryForm({ apiBase, formData, userName, on
         dr_amt: num(header.dr_amt),
         lines: payloadLines,
       });
-      setStatus(data.message || 'Saved.');
-      await loadOrder(data.so_no, data.so_date);
+      if (data?.header) {
+        applyLoaded(data);
+        setStatus(data.message || 'Saved.');
+      } else {
+        setStatus(data.message || 'Saved.');
+        await loadOrder(data.so_no, data.so_date);
+      }
     } catch (err) {
       setStatus(err.response?.data?.error || err.message || 'Save failed.');
     } finally {

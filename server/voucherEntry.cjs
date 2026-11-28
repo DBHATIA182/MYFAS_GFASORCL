@@ -100,7 +100,7 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     }
   }
 
-  async function assertMasterCode(comp_code, code, comp_uid, label) {
+  async function assertMasterCode(comp_code, code, comp_uid, label, query) {
     const cc = Number(comp_code) || 0;
     const c = normCode(code);
     if (!c) {
@@ -112,7 +112,8 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
       SELECT CODE, NAME, PAN
       FROM MASTER
       WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`;
-    const rows = await runQuery(sql, { comp_code: cc, code: c }, comp_uid);
+    const binds = { comp_code: cc, code: c };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`${label || 'Account'} "${c}" not found in master.`);
@@ -126,7 +127,7 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     };
   }
 
-  async function fetchNextVrNo(comp_code, comp_uid, vr_type, vr_date) {
+  async function fetchNextVrNo(comp_code, comp_uid, vr_type, vr_date, query) {
     const cc = Number(comp_code) || 0;
     const vdt = parseDateOnly(vr_date);
     if (!vdt) {
@@ -140,7 +141,8 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
       WHERE COMP_CODE = :comp_code
         AND VR_TYPE = :vr_type
         AND VR_DATE = :vr_date`;
-    const rows = await runQuery(sql, { comp_code: cc, vr_type: normCode(vr_type), vr_date: vdt }, comp_uid);
+    const binds = { comp_code: cc, vr_type: normCode(vr_type), vr_date: vdt };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const vr = Number(rows?.[0]?.VR_NO ?? rows?.[0]?.vr_no ?? 0) || 0;
     return vr + 1;
   }
@@ -417,16 +419,15 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
 
   const voucherIndYnCache = new Map();
 
-  async function voucherSupportsIndYn(comp_uid) {
+  async function voucherSupportsIndYn(comp_uid, query) {
     const key = String(comp_uid ?? '').trim() || '__default__';
     if (voucherIndYnCache.has(key)) return voucherIndYnCache.get(key);
     try {
-      await runQuery(
-        `SELECT TRIM(NVL(IND_YN, ' ')) AS IND_YN FROM VOUCHER WHERE ROWNUM = 1`,
-        {},
-        comp_uid,
-        { suppressDbErrorLog: true }
-      );
+      const probe = `SELECT TRIM(NVL(IND_YN, ' ')) AS IND_YN FROM VOUCHER WHERE ROWNUM = 1`;
+      if (query) await query(probe, {});
+      else {
+        await runQuery(probe, {}, comp_uid, { suppressDbErrorLog: true });
+      }
       voucherIndYnCache.set(key, true);
       return true;
     } catch (err) {
@@ -453,7 +454,7 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     };
   }
 
-  async function fetchBillHelpSettings(comp_code, comp_uid) {
+  async function fetchBillHelpSettings(comp_code, comp_uid, query) {
     const binds = { comp_code: Number(comp_code) || 0 };
     const fullSql = `
       SELECT NVL(PND_BILLS, 0) AS PND_BILLS,
@@ -503,7 +504,9 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     };
     for (const sql of sqlCandidates) {
       try {
-        const rows = await runQuery(sql, binds, comp_uid, { suppressDbErrorLog: true });
+        const rows = query
+          ? await query(sql, binds)
+          : await runQuery(sql, binds, comp_uid, { suppressDbErrorLog: true });
         if (rows?.[0]) return mapRow(rows[0]);
       } catch (_) {}
     }
@@ -1627,7 +1630,7 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     }
   }
 
-  async function fetchExistingJvLinks(comp_code, comp_uid, vr_type, vdt, vr_no, mtype) {
+  async function fetchExistingJvLinks(comp_code, comp_uid, vr_type, vdt, vr_no, mtype, query) {
     const cc = Number(comp_code) || 0;
     const binds = {
       comp_code: cc,
@@ -1637,14 +1640,11 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
       type: normType(mtype),
     };
     try {
-      const rows = await runQuery(
-        `SELECT MAX(NVL(JV_VR_NO, 0)) AS JV_VR_NO, MAX(NVL(JV_VR_NO_INT, 0)) AS JV_VR_NO_INT
+      const linkSql = `SELECT MAX(NVL(JV_VR_NO, 0)) AS JV_VR_NO, MAX(NVL(JV_VR_NO_INT, 0)) AS JV_VR_NO_INT
          FROM VOUCHER
          WHERE COMP_CODE = :comp_code AND VR_TYPE = :vr_type AND VR_DATE = :vr_date
-           AND VR_NO = :vr_no AND TYPE = :type`,
-        binds,
-        comp_uid
-      );
+           AND VR_NO = :vr_no AND TYPE = :type`;
+      const rows = query ? await query(linkSql, binds) : await runQuery(linkSql, binds, comp_uid);
       return {
         jv_vr_no: num(rows?.[0]?.JV_VR_NO ?? rows?.[0]?.jv_vr_no),
         jv_vr_no_int: num(rows?.[0]?.JV_VR_NO_INT ?? rows?.[0]?.jv_vr_no_int),
@@ -1753,10 +1753,10 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     const cdCode = resolveCdCode(globals);
     const cdLines = partyMeta.filter((ln) => num(ln.cd_amt) > 0);
     if (!cdLines.length) return 0;
-    await assertMasterCode(cc, cdCode, comp_uid, 'CD account (CD_CODE)');
+    await assertMasterCode(cc, cdCode, comp_uid, 'CD account (CD_CODE)', q);
 
     let jvNo = Number(reuseJvNo) || 0;
-    if (!jvNo) jvNo = await fetchNextVrNo(cc, comp_uid, 'JV', vdt);
+    if (!jvNo) jvNo = await fetchNextVrNo(cc, comp_uid, 'JV', vdt, q);
     let trnNo = 901;
     const jvBase = jvTransferBase(cc, cy, jvNo, vdt, userName, entDate, entTime, compName);
 
@@ -1851,10 +1851,10 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     if (!intCode) return 0;
     const intLines = partyMeta.filter((ln) => num(ln.int_amt) > 0);
     if (!intLines.length) return 0;
-    await assertMasterCode(cc, intCode, comp_uid, 'Interest transfer account (INT_TRF_CODE)');
+    await assertMasterCode(cc, intCode, comp_uid, 'Interest transfer account (INT_TRF_CODE)', q);
 
     let jvNo = Number(reuseJvNo) || 0;
-    if (!jvNo) jvNo = await fetchNextVrNo(cc, comp_uid, 'JV', vdt);
+    if (!jvNo) jvNo = await fetchNextVrNo(cc, comp_uid, 'JV', vdt, q);
     let trnNo = 801;
     const jvBase = jvTransferBase(cc, cy, jvNo, vdt, userName, entDate, entTime, compName);
 
@@ -1979,15 +1979,17 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     const mode = String(body.mode ?? 'new').trim().toLowerCase();
     const mtype = normType(body.type ?? body.TYPE ?? 'N');
     const r_c_no = Number(body.r_c_no ?? body.R_C_NO ?? 0) || 0;
-    const masterCache = new Map();
-    async function cachedMaster(code, label) {
-      const c = normCode(code);
-      const key = `${cc}|${c}`;
-      if (masterCache.has(key)) return masterCache.get(key);
-      const meta = await assertMasterCode(cc, c, comp_uid, label);
-      masterCache.set(key, meta);
-      return meta;
-    }
+    return runInCompTx(comp_uid, async (exec) => {
+      const q = makeQuery(comp_uid, exec);
+      const masterCache = new Map();
+      async function cachedMaster(code, label) {
+        const c = normCode(code);
+        const key = `${cc}|${c}`;
+        if (masterCache.has(key)) return masterCache.get(key);
+        const meta = await assertMasterCode(cc, c, comp_uid, label, q);
+        masterCache.set(key, meta);
+        return meta;
+      }
 
     const isJournal = vr_type === 'JV';
     const isCashBank = !isJournal;
@@ -2068,10 +2070,10 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
         err.status = 400;
         throw err;
       }
-      prevJv = await fetchExistingJvLinks(cc, comp_uid, vr_type, vdt, vr_no, mtype);
+      prevJv = await fetchExistingJvLinks(cc, comp_uid, vr_type, vdt, vr_no, mtype, q);
     } else {
       if (!vr_no) {
-        vr_no = await fetchNextVrNo(cc, comp_uid, vr_type, vdt);
+        vr_no = await fetchNextVrNo(cc, comp_uid, vr_type, vdt, q);
       }
     }
 
@@ -2079,8 +2081,8 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     const entDate = new Date();
     const entTime = entTimeNow();
     const compName = computerName(req);
-    const globals = await fetchBillHelpSettings(cc, comp_uid);
-    const hasIndYnCol = await voucherSupportsIndYn(comp_uid);
+    const globals = await fetchBillHelpSettings(cc, comp_uid, q);
+    const hasIndYnCol = await voucherSupportsIndYn(comp_uid, q);
     if (partyMeta.some((ln) => num(ln.cd_amt) > 0)) {
       await cachedMaster(resolveCdCode(globals), 'CD account (CD_CODE)');
     }
@@ -2092,9 +2094,6 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     for (const ln of partyMeta) {
       if (ln.v_date) assertDateInFinYear(ln.v_date, fyStart, fyEnd, 'Value date');
     }
-
-    return runInCompTx(comp_uid, async (exec) => {
-      const q = makeQuery(comp_uid, exec);
 
       if (mode === 'edit') {
         await deleteVoucherBundle(cc, comp_uid, vr_type, vdt, vr_no, mtype, q);

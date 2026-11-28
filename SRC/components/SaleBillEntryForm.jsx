@@ -368,6 +368,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
   const docType = rawDocType === 'CN' || rawDocType === 'SE' || rawDocType === 'ER' ? rawDocType : 'SL';
   const isReturn = docType === 'CN';
   const isExportReturn = docType === 'ER';
+  const asksAgainstBill = isReturn || isExportReturn;
   const isExport = docType === 'SE' || isExportReturn;
   const defaultBt = isExport ? 'E' : 'N';
   const docLabel = isExportReturn ? 'Export sale return' : isReturn ? 'Sale return' : isExport ? 'Export sale' : 'Sale bill';
@@ -1722,25 +1723,28 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
 
   const openExportInvoiceAsk = useCallback(
     async (partyCode, { billNo, bType } = {}) => {
-      if (!isExportReturn || mode === 'view') return;
+      if (!asksAgainstBill || mode === 'view') return;
       const code = String(partyCode || header.code || '').trim();
       if (!code) {
         setStatus('Enter party first.');
         return;
       }
       setInvAsk({ open: true, rows: [], loading: true, error: '', picked: {} });
+      const path = isExportReturn ? '/api/sale-bill-entry/export-invoices' : '/api/sale-bill-entry/sale-invoices';
       try {
-        const { data } = await getWithFallback([`${apiBase}/api/sale-bill-entry/export-invoices`], {
+        const { data } = await getWithFallback([`${apiBase}${path}`], {
           ...apiParams,
           code,
-          ...(Number(billNo) > 0 ? { bill_no: billNo, b_type: bType || header.b_type || 'E' } : {}),
+          ...(Number(billNo) > 0
+            ? { bill_no: billNo, b_type: bType || header.sb_type || (isExportReturn ? 'E' : 'N') }
+            : {}),
         });
         const rows = Array.isArray(data?.rows) ? data.rows : [];
         setInvAsk({
           open: true,
           rows,
           loading: false,
-          error: rows.length ? '' : 'No export sale invoice for this party.',
+          error: rows.length ? '' : isExportReturn ? 'No export sale invoice for this party.' : 'No sale bill for this party.',
           picked: {},
         });
       } catch (err) {
@@ -1753,7 +1757,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         });
       }
     },
-    [apiBase, apiParams, header.b_type, header.code, isExportReturn, mode]
+    [apiBase, apiParams, asksAgainstBill, header.b_type, header.code, header.sb_type, isExportReturn, mode]
   );
 
   const applyExportInvoiceLines = useCallback(
@@ -1767,11 +1771,11 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       setHeader((h) => ({
         ...h,
         sb_no: String(last.bill_no || ''),
-        sb_type: String(last.b_type || 'E').slice(0, 1),
+        sb_type: String(last.b_type || (isExportReturn ? 'E' : 'N')).slice(0, 1),
         sb_date: toInputDateString(last.bill_date) || h.sb_date,
         b_code: last.bk_code || h.b_code,
         bk_name: last.bk_name || h.bk_name,
-        conv_rate: conv || h.conv_rate,
+        conv_rate: isExportReturn ? conv || h.conv_rate : h.conv_rate,
       }));
       const billDate = header.bill_date || defaultDocDate;
       const nextLines = chosen.map((row, i) => {
@@ -1815,9 +1819,11 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
       setLines(nextLines);
       setInvAsk({ open: false, rows: [], loading: false, error: '', picked: {} });
       setActiveTab(SB_TAB.GRID1);
-      setStatus(`Export invoice ${last.bill_no} — ${nextLines.length} line(s) marked for return.`);
+      setStatus(
+        `${isExportReturn ? 'Export invoice' : 'Sale bill'} ${last.bill_no} — ${nextLines.length} line(s) marked for return.`
+      );
     },
-    [accounts, ctx, defaultDocDate, header.bill_date, header.l_c, items, mode]
+    [accounts, ctx, defaultDocDate, header.bill_date, header.l_c, isExportReturn, items, mode]
   );
 
   const openBillList = useCallback(async () => {
@@ -1971,7 +1977,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
     (code) => {
       if (helpField === 'party') {
         resolveParty(code);
-        if (isExportReturn && mode !== 'view') void openExportInvoiceAsk(code);
+        if (asksAgainstBill && mode !== 'view') void openExportInvoiceAsk(code);
         return;
       }
       if (helpField === 'broker') {
@@ -1988,7 +1994,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         else onFooter(field, code);
       }
     },
-    [helpField, isExportReturn, mode, onFooter, openExportInvoiceAsk, resolveBroker, resolveDelv, resolveParty]
+    [asksAgainstBill, helpField, mode, onFooter, openExportInvoiceAsk, resolveBroker, resolveDelv, resolveParty]
   );
 
   if (permLoading) {
@@ -2057,7 +2063,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             setHeader={setHeader}
             resolveParty={resolveParty}
             onPartyEntered={
-              isExportReturn && mode !== 'view'
+              asksAgainstBill && mode !== 'view'
                 ? (code) => {
                     resolveParty(code);
                     void openExportInvoiceAsk(code);
@@ -2065,10 +2071,13 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
                 : undefined
             }
             onAskInvoice={
-              isExportReturn && mode !== 'view'
+              asksAgainstBill && mode !== 'view'
                 ? () => {
                     const no = Number(header.sb_no) || 0;
-                    void openExportInvoiceAsk(header.code, no > 0 ? { billNo: no, bType: header.sb_type || 'E' } : {});
+                    void openExportInvoiceAsk(
+                      header.code,
+                      no > 0 ? { billNo: no, bType: header.sb_type || (isExportReturn ? 'E' : 'N') } : {}
+                    );
                   }
                 : undefined
             }
@@ -2383,7 +2392,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         onClose={() => setPostingOpen(false)}
       />
       {invAsk.open ? (
-        <div className="voucher-help-modal" role="dialog" aria-modal="true" aria-label="Export invoice to return">
+        <div className="voucher-help-modal" role="dialog" aria-modal="true" aria-label={isExportReturn ? 'Export invoice to return' : 'Sale bill to return'}>
           <button
             type="button"
             className="voucher-help-modal__backdrop"
@@ -2392,14 +2401,14 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
           />
           <div className="voucher-help-modal__panel voucher-help-modal__panel--lothlp" onMouseDown={(e) => e.stopPropagation()}>
             <header className="voucher-help-modal__head">
-              <h3 className="voucher-help-modal__title">Against which export invoice?</h3>
+              <h3 className="voucher-help-modal__title">{isExportReturn ? 'Against which export invoice?' : 'Against which sale bill?'}</h3>
               <p className="voucher-help-modal__hint">Click a line to mark Choose = Y, then use the marked lines.</p>
               <button type="button" className="voucher-help-modal__close" onClick={() => setInvAsk((s) => ({ ...s, open: false }))} aria-label="Close">
                 ×
               </button>
             </header>
             <div className="voucher-help-modal__body voucher-help-modal__body--account">
-              {invAsk.loading ? <p className="voucher-help-modal__msg">Loading export invoices…</p> : null}
+              {invAsk.loading ? <p className="voucher-help-modal__msg">{isExportReturn ? 'Loading export invoices…' : 'Loading sale bills…'}</p> : null}
               {!invAsk.loading && invAsk.error ? <p className="voucher-help-modal__msg voucher-help-modal__msg--err">{invAsk.error}</p> : null}
               {!invAsk.loading && !invAsk.error && invAsk.rows.length > 0 ? (
                 <table className="voucher-help-modal__table voucher-help-modal__table--account">
@@ -2411,10 +2420,11 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
                       <th>Type</th>
                       <th>Broker</th>
                       <th>Item</th>
+                      <th>Lot</th>
                       <th className="voucher-help-modal__num">Qty</th>
                       <th className="voucher-help-modal__num">Weight</th>
-                      <th className="voucher-help-modal__num">Usd Rate</th>
-                      <th className="voucher-help-modal__num">Conv</th>
+                      {isExportReturn ? <th className="voucher-help-modal__num">Usd Rate</th> : null}
+                      {isExportReturn ? <th className="voucher-help-modal__num">Conv</th> : null}
                       <th className="voucher-help-modal__num">Rate</th>
                       <th className="voucher-help-modal__num">Amount</th>
                     </tr>
@@ -2434,10 +2444,11 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
                           <td>{row.b_type}</td>
                           <td>{row.bk_code}</td>
                           <td>{row.item_code} {row.item_name}</td>
+                          <td>{row.lot}</td>
                           <td className="voucher-help-modal__num">{row.qnty}</td>
                           <td className="voucher-help-modal__num">{row.weight}</td>
-                          <td className="voucher-help-modal__num">{fmtAmt(row.usd_rate)}</td>
-                          <td className="voucher-help-modal__num">{fmtAmt(row.conv_rate)}</td>
+                          {isExportReturn ? <td className="voucher-help-modal__num">{fmtAmt(row.usd_rate)}</td> : null}
+                          {isExportReturn ? <td className="voucher-help-modal__num">{fmtAmt(row.conv_rate)}</td> : null}
                           <td className="voucher-help-modal__num">{fmtAmt(row.rate)}</td>
                           <td className="voucher-help-modal__num">{fmtAmt(row.amount)}</td>
                         </tr>
@@ -2448,7 +2459,11 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
               ) : null}
             </div>
             <footer className="voucher-help-modal__foot voucher-help-modal__foot--actions">
-              <span>Marked lines are copied onto the return, with the export bill number, date, and type.</span>
+              <span>
+                {isExportReturn
+                  ? 'Marked lines are copied onto the return, with the export bill number, date, and type.'
+                  : 'Marked lines are copied onto the return, with the sale bill number, date, and type.'}
+              </span>
               <button
                 type="button"
                 className="btn btn-primary btn-sm"

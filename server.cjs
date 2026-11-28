@@ -782,6 +782,42 @@ async function resolveActiveDbConfig() {
   }
 }
 
+// One Oracle login per schema. Later statements borrow that session instead of logging in again.
+const dbPools = new Map();
+
+function dbPoolKey(cfg) {
+  return `${String(cfg?.user || '')}\n${String(cfg?.connectString || '')}`;
+}
+
+async function acquireDbConnection(cfg) {
+  const key = dbPoolKey(cfg);
+  let creating = dbPools.get(key);
+  if (!creating) {
+    creating = oracledb
+      .createPool({
+        user: cfg.user,
+        password: cfg.password,
+        connectString: cfg.connectString,
+        poolMin: 0,
+        poolMax: 4,
+        poolIncrement: 1,
+        poolTimeout: 60,
+        poolPingInterval: 60,
+      })
+      .catch((err) => {
+        dbPools.delete(key);
+        throw err;
+      });
+    dbPools.set(key, creating);
+  }
+  try {
+    const pool = await creating;
+    return await pool.getConnection();
+  } catch (err) {
+    return oracledb.getConnection(cfg);
+  }
+}
+
 // --- 4. runQuery: hub user (no 3rd arg) vs company year user comp_uid/comp_uid@XE (3rd arg) ---
 
 async function runQuery(sql, binds = {}, schema = null, executeExtra = {}) {
@@ -818,7 +854,7 @@ async function withCompTransaction(comp_uid, fn) {
   }
   let conn;
   try {
-    conn = await oracledb.getConnection({
+    conn = await acquireDbConnection({
       user: schema,
       password: schema,
       connectString: activeDbConfig.connectString,
@@ -926,7 +962,7 @@ async function runExecute(sql, binds = {}, schema = null, executeExtra = {}) {
         }
       : hubCfg;
 
-    conn = await oracledb.getConnection(connCfg);
+    conn = await acquireDbConnection(connCfg);
 
     const opts = { outFormat: oracledb.OUT_FORMAT_OBJECT, ...oracleExecuteExtra };
     const result = await conn.execute(sql, binds, opts);
@@ -12672,7 +12708,7 @@ async function runBikexpDml(sql, binds, comp_uid) {
       }
     : activeDbConfig;
   try {
-    conn = await oracledb.getConnection(connCfg);
+    conn = await acquireDbConnection(connCfg);
     const result = await conn.execute(sql, binds, { autoCommit: true });
     return bikexpDmlRowsAffected(result);
   } catch (err) {
@@ -14748,7 +14784,7 @@ async function withSaleFormGstConnection(comp_uid, fn) {
     const connCfg = schema
       ? { user: schema, password: schema, connectString: activeDbConfig.connectString }
       : activeDbConfig;
-    conn = await oracledb.getConnection(connCfg);
+    conn = await acquireDbConnection(connCfg);
     const result = await fn(conn);
     await conn.commit();
     return result;
@@ -20793,7 +20829,7 @@ async function insertLotstockRecordsBatch(comp_uid, fieldRecords) {
   if (!compUid) throw new Error('comp_uid is required');
   let conn;
   try {
-    conn = await oracledb.getConnection({
+    conn = await acquireDbConnection({
       user: compUid,
       password: compUid,
       connectString: activeDbConfig.connectString,
@@ -21422,7 +21458,7 @@ async function insertTableRecordsBatch(comp_uid, tableName, records) {
   if (!compUid) throw new Error('comp_uid is required');
   let conn;
   try {
-    conn = await oracledb.getConnection({
+    conn = await acquireDbConnection({
       user: compUid,
       password: compUid,
       connectString: activeDbConfig.connectString,
@@ -21642,7 +21678,7 @@ async function transferOneSaleBill(comp_code, comp_year, comp_uid, bill, lotCols
   const compUid = String(comp_uid ?? '').trim();
   let conn;
   try {
-    conn = await oracledb.getConnection({
+    conn = await acquireDbConnection({
       user: compUid,
       password: compUid,
       connectString: activeDbConfig.connectString,
@@ -21975,7 +22011,7 @@ async function transferOneVoucher(comp_code, comp_uid, voucher, ledgerColsCached
   const compUid = String(comp_uid ?? '').trim();
   let conn;
   try {
-    conn = await oracledb.getConnection({
+    conn = await acquireDbConnection({
       user: compUid,
       password: compUid,
       connectString: activeDbConfig.connectString,
@@ -22330,7 +22366,7 @@ async function transferOnePurchaseBill(comp_code, comp_year, comp_uid, bill, lot
   const compUid = String(comp_uid ?? '').trim();
   let conn;
   try {
-    conn = await oracledb.getConnection({
+    conn = await acquireDbConnection({
       user: compUid,
       password: compUid,
       connectString: activeDbConfig.connectString,
@@ -22714,7 +22750,7 @@ async function applyOneUpdateSaleInvNo(comp_code, comp_uid, bill) {
   const compUid = String(comp_uid ?? '').trim();
   let conn;
   try {
-    conn = await oracledb.getConnection({
+    conn = await acquireDbConnection({
       user: compUid,
       password: compUid,
       connectString: activeDbConfig.connectString,

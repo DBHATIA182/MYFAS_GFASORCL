@@ -276,15 +276,13 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
     return perms;
   }
 
-  async function assertMasterCode(comp_code, code, comp_uid, label) {
+  async function assertMasterCode(comp_code, code, comp_uid, label, query) {
     const cc = Number(comp_code) || 0;
     const c = normCode(code);
     if (!c) return null;
-    const rows = await runQuery(
-      `SELECT CODE, NAME, CITY FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`,
-      { comp_code: cc, code: c },
-      comp_uid
-    );
+    const sql = `SELECT CODE, NAME, CITY FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`;
+    const binds = { comp_code: cc, code: c };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`${label || 'Account'} "${c}" not found in master.`);
@@ -298,7 +296,7 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
     };
   }
 
-  async function assertItemCode(comp_code, item_code, comp_uid, label = 'Item') {
+  async function assertItemCode(comp_code, item_code, comp_uid, label = 'Item', query) {
     const cc = Number(comp_code) || 0;
     const ic = Number(item_code) || 0;
     if (!ic) {
@@ -306,11 +304,9 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
       err.status = 400;
       throw err;
     }
-    const rows = await runQuery(
-      `SELECT ITEM_CODE, ITEM_NAME FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`,
-      { comp_code: cc, item_code: ic },
-      comp_uid
-    );
+    const sql = `SELECT ITEM_CODE, ITEM_NAME FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`;
+    const binds = { comp_code: cc, item_code: ic };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`${label} ${ic} not found in item master.`);
@@ -324,13 +320,11 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
     };
   }
 
-  async function fetchNextBillNo(comp_code, comp_uid) {
+  async function fetchNextBillNo(comp_code, comp_uid, query) {
     const cc = Number(comp_code) || 0;
-    const rows = await runQuery(
-      `SELECT NVL(MAX(BILL_NO), 0) + 1 AS NEXT_NO FROM INWARD WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type)`,
-      { comp_code: cc, type: INWARD_TYPE },
-      comp_uid
-    );
+    const sql = `SELECT NVL(MAX(BILL_NO), 0) + 1 AS NEXT_NO FROM INWARD WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type)`;
+    const binds = { comp_code: cc, type: INWARD_TYPE };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_NO ?? rows?.[0]?.next_no ?? 1) || 1;
   }
 
@@ -357,7 +351,7 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
     return line;
   }
 
-  async function loadGoodsInward(comp_code, comp_uid, bill_no, bill_date) {
+  async function loadGoodsInward(comp_code, comp_uid, bill_no, bill_date, query) {
     const cc = Number(comp_code) || 0;
     const no = Number(bill_no) || 0;
     if (!no) {
@@ -391,7 +385,7 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
       LEFT JOIN GODOWN G ON A.COMP_CODE = G.COMP_CODE AND A.GOD_CODE = G.GOD_CODE
       WHERE A.COMP_CODE = :comp_code AND TRIM(A.TYPE) = TRIM(:type) AND A.BILL_NO = :bill_no${dateClause}
       ORDER BY A.TRN_NO`;
-    const rows = await runQuery(sql, binds, comp_uid);
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     if (!rows?.length) {
       const err = new Error('Goods inward note not found.');
       err.status = 404;
@@ -546,9 +540,7 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
       err.status = 400;
       throw err;
     }
-    await assertMasterCode(cc, party, comp_uid, 'Party');
     const bk = normCode(body.bk_code ?? body.B_CODE ?? body.bk_code);
-    if (bk) await assertMasterCode(cc, bk, comp_uid, 'Broker');
     const god = normCode(body.god_code ?? body.GOD_CODE);
     if (!god) {
       const err = new Error('Godown code is required.');
@@ -557,22 +549,8 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
     }
 
     const linesIn = Array.isArray(body.lines) ? body.lines : [];
-    const lines = linesIn.map((ln, idx) => normalizeLine(ln, idx)).filter((ln) => ln.item_code);
-    if (!lines.length) {
-      const err = new Error('Enter at least one item line.');
-      err.status = 400;
-      throw err;
-    }
-    for (const ln of lines) {
-      const item = await assertItemCode(cc, ln.item_code, comp_uid, 'Item');
-      if (!ln.cost_code && item.cost_code) ln.cost_code = item.cost_code;
-      if (ln.bard_item_code) await assertItemCode(cc, ln.bard_item_code, comp_uid, 'Bardan item');
-    }
-
     let bill_no = Number(body.bill_no ?? body.BILL_NO ?? 0) || 0;
-    if (mode === 'new' || !bill_no) {
-      bill_no = await fetchNextBillNo(cc, comp_uid);
-    }
+    let lines = [];
 
     const header = {
       bill_no,
@@ -597,8 +575,26 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
 
     const user = String(body.user_name ?? body.USER_NAME ?? req?.user?.name ?? 'WEB').trim().slice(0, 10);
 
+    let savedDoc = null;
     await runInCompTx(comp_uid, async (exec) => {
       const q = makeQuery(comp_uid, exec);
+      await assertMasterCode(cc, party, comp_uid, 'Party', q);
+      if (bk) await assertMasterCode(cc, bk, comp_uid, 'Broker', q);
+      lines = linesIn.map((ln, idx) => normalizeLine(ln, idx)).filter((ln) => ln.item_code);
+      if (!lines.length) {
+        const err = new Error('Enter at least one item line.');
+        err.status = 400;
+        throw err;
+      }
+      for (const ln of lines) {
+        const item = await assertItemCode(cc, ln.item_code, comp_uid, 'Item', q);
+        if (!ln.cost_code && item.cost_code) ln.cost_code = item.cost_code;
+        if (ln.bard_item_code) await assertItemCode(cc, ln.bard_item_code, comp_uid, 'Bardan item', q);
+      }
+      if (mode === 'new' || !bill_no) {
+        bill_no = await fetchNextBillNo(cc, comp_uid, q);
+      }
+      header.bill_no = bill_no;
       await q(
         `DELETE FROM INWARD WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type) AND BILL_NO = :bill_no`,
         { comp_code: cc, type: INWARD_TYPE, bill_no }
@@ -620,15 +616,19 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
         }
         await q(ins, binds);
       }
+      try {
+        savedDoc = await loadGoodsInward(cc, comp_uid, bill_no, null, q);
+      } catch {
+        savedDoc = null;
+      }
     });
 
     let headerOut;
     let linesOut;
-    try {
-      const saved = await loadGoodsInward(cc, comp_uid, bill_no, null);
-      headerOut = saved.header;
-      linesOut = saved.lines;
-    } catch {
+    if (savedDoc?.header) {
+      headerOut = savedDoc.header;
+      linesOut = savedDoc.lines;
+    } else {
       const partyRow = await assertMasterCode(cc, party, comp_uid, 'Party').catch(() => null);
       const bkRow = bk ? await assertMasterCode(cc, bk, comp_uid, 'Broker').catch(() => null) : null;
       const godRows = await runQuery(
@@ -705,14 +705,14 @@ function createGoodsInward({ runQuery, parseDateOnly, withCompTransaction, runHu
       err.status = 400;
       throw err;
     }
-    const existing = await loadGoodsInward(cc, comp_uid, no, null).catch(() => null);
-    if (!existing) {
-      const err = new Error('Goods inward note not found.');
-      err.status = 404;
-      throw err;
-    }
     await runInCompTx(comp_uid, async (exec) => {
       const q = makeQuery(comp_uid, exec);
+      const existing = await loadGoodsInward(cc, comp_uid, no, null, q).catch(() => null);
+      if (!existing) {
+        const err = new Error('Goods inward note not found.');
+        err.status = 404;
+        throw err;
+      }
       await q(
         `DELETE FROM INWARD WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = TRIM(:type) AND BILL_NO = :bill_no`,
         { comp_code: cc, type: INWARD_TYPE, bill_no: no }

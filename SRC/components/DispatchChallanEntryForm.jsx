@@ -536,8 +536,13 @@ export default function DispatchChallanEntryForm({ apiBase, formData, userName, 
         },
         reqOpts
       );
-      setStatus(data.message || 'Saved.');
-      await loadChallan(data.bill_no);
+      if (data?.header) {
+        applyLoaded(data);
+        setStatus(data.message || 'Saved.');
+      } else {
+        setStatus(data.message || 'Saved.');
+        await loadChallan(data.bill_no);
+      }
     } catch (err) {
       setStatus(err.response?.data?.error || err.message || 'Save failed.');
     } finally {

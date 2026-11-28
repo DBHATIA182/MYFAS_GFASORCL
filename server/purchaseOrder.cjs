@@ -186,13 +186,11 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
     return perms;
   }
 
-  async function fetchPorderQw(comp_code, comp_uid) {
+  async function fetchPorderQw(comp_code, comp_uid, query) {
     try {
-      const rows = await runQuery(
-        `SELECT PORDER_Q_W FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`,
-        { comp_code: Number(comp_code) || 0 },
-        comp_uid
-      );
+      const sql = `SELECT PORDER_Q_W FROM defvalue WHERE COMP_CODE = :comp_code AND ROWNUM = 1`;
+      const binds = { comp_code: Number(comp_code) || 0 };
+      const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
       const v = String(rows?.[0]?.PORDER_Q_W ?? rows?.[0]?.porder_q_w ?? 'W')
         .trim()
         .toUpperCase();
@@ -213,15 +211,13 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
     fetchPorderQw,
   });
 
-  async function assertMasterCode(comp_code, code, comp_uid, label) {
+  async function assertMasterCode(comp_code, code, comp_uid, label, query) {
     const cc = Number(comp_code) || 0;
     const c = normCode(code);
     if (!c) return null;
-    const rows = await runQuery(
-      `SELECT CODE, NAME FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`,
-      { comp_code: cc, code: c },
-      comp_uid
-    );
+    const sql = `SELECT CODE, NAME FROM MASTER WHERE COMP_CODE = :comp_code AND TRIM(CODE) = TRIM(:code)`;
+    const binds = { comp_code: cc, code: c };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`${label || 'Account'} "${c}" not found in master.`);
@@ -234,7 +230,7 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
     };
   }
 
-  async function assertItemCode(comp_code, item_code, comp_uid) {
+  async function assertItemCode(comp_code, item_code, comp_uid, query) {
     const cc = Number(comp_code) || 0;
     const ic = Number(item_code) || 0;
     if (!ic) {
@@ -242,11 +238,9 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
       err.status = 400;
       throw err;
     }
-    const rows = await runQuery(
-      `SELECT ITEM_CODE, ITEM_NAME FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`,
-      { comp_code: cc, item_code: ic },
-      comp_uid
-    );
+    const sql = `SELECT ITEM_CODE, ITEM_NAME FROM ITEMMAST WHERE COMP_CODE = :comp_code AND ITEM_CODE = :item_code`;
+    const binds = { comp_code: cc, item_code: ic };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     const row = rows?.[0];
     if (!row) {
       const err = new Error(`Item ${ic} not found in item master.`);
@@ -259,17 +253,15 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
     };
   }
 
-  async function fetchNextSoNo(comp_code, comp_uid) {
+  async function fetchNextSoNo(comp_code, comp_uid, query) {
     const cc = Number(comp_code) || 0;
-    const rows = await runQuery(
-      `SELECT NVL(MAX(SO_NO), 0) + 1 AS NEXT_NO FROM PORDER WHERE COMP_CODE = :comp_code AND TYPE = :type`,
-      { comp_code: cc, type: PO_TYPE },
-      comp_uid
-    );
+    const sql = `SELECT NVL(MAX(SO_NO), 0) + 1 AS NEXT_NO FROM PORDER WHERE COMP_CODE = :comp_code AND TYPE = :type`;
+    const binds = { comp_code: cc, type: PO_TYPE };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_NO ?? rows?.[0]?.next_no ?? 1) || 1;
   }
 
-  async function loadPurchaseOrder(comp_code, comp_uid, so_no, so_date) {
+  async function loadPurchaseOrder(comp_code, comp_uid, so_no, so_date, query) {
     const cc = Number(comp_code) || 0;
     const no = Number(so_no) || 0;
     if (!no) {
@@ -300,7 +292,7 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
       LEFT JOIN GODOWN G ON A.COMP_CODE = G.COMP_CODE AND A.GOD_CODE = G.GOD_CODE
       WHERE A.COMP_CODE = :comp_code AND TRIM(A.TYPE) = TRIM(:type) AND A.SO_NO = :so_no${dateClause}
       ORDER BY A.TRN_NO`;
-    const rows = await runQuery(sql, binds, comp_uid);
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     if (!rows?.length) {
       const err = new Error('Purchase order not found.');
       err.status = 404;
@@ -710,30 +702,37 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
       err.status = 400;
       throw err;
     }
-    await assertMasterCode(cc, party, comp_uid, 'Party');
     const bk = normCode(body.bk_code ?? body.BK_CODE);
     const sup = normCode(body.sup_code ?? body.SUP_CODE);
-    if (bk) await assertMasterCode(cc, bk, comp_uid, 'Broker');
-    if (sup) await assertMasterCode(cc, sup, comp_uid, 'Supplier');
-
-    const defaultQw = await fetchPorderQw(cc, comp_uid);
     const linesIn = Array.isArray(body.lines) ? body.lines : [];
-    const lines = linesIn
-      .map((ln, idx) => normalizeLine(ln, idx, defaultQw))
-      .filter((ln) => ln.item_code);
-    if (!lines.length) {
-      const err = new Error('Enter at least one item line.');
-      err.status = 400;
-      throw err;
-    }
-    for (const ln of lines) {
-      await assertItemCode(cc, ln.item_code, comp_uid);
-    }
-
     let so_no = Number(body.so_no ?? body.SO_NO ?? 0) || 0;
-    if (mode === 'new' || !so_no) {
-      so_no = await fetchNextSoNo(cc, comp_uid);
-    }
+    let saved = null;
+
+    const user = String(body.user_name ?? body.USER_NAME ?? req?.user?.name ?? 'WEB').trim().slice(0, 10);
+    const entDate = new Date();
+
+    await runInCompTx(comp_uid, async (exec) => {
+      const q = makeQuery(comp_uid, exec);
+      await assertMasterCode(cc, party, comp_uid, 'Party', q);
+      if (bk) await assertMasterCode(cc, bk, comp_uid, 'Broker', q);
+      if (sup) await assertMasterCode(cc, sup, comp_uid, 'Supplier', q);
+
+      const defaultQw = await fetchPorderQw(cc, comp_uid, q);
+      const lines = linesIn
+        .map((ln, idx) => normalizeLine(ln, idx, defaultQw))
+        .filter((ln) => ln.item_code);
+      if (!lines.length) {
+        const err = new Error('Enter at least one item line.');
+        err.status = 400;
+        throw err;
+      }
+      for (const ln of lines) {
+        await assertItemCode(cc, ln.item_code, comp_uid, q);
+      }
+
+      if (mode === 'new' || !so_no) {
+        so_no = await fetchNextSoNo(cc, comp_uid, q);
+      }
 
     const header = {
       so_no,
@@ -759,11 +758,6 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
       dr_amt: num(body.dr_amt ?? body.DR_AMT),
     };
 
-    const user = String(body.user_name ?? body.USER_NAME ?? req?.user?.name ?? 'WEB').trim().slice(0, 10);
-    const entDate = new Date();
-
-    await runInCompTx(comp_uid, async (exec) => {
-      const q = makeQuery(comp_uid, exec);
       await q(
         `DELETE FROM PORDER WHERE COMP_CODE = :comp_code AND TYPE = :type AND SO_NO = :so_no`,
         { comp_code: cc, type: PO_TYPE, so_no }
@@ -820,9 +814,16 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
           dr_amt: header.dr_amt,
         });
       }
+      saved = await loadPurchaseOrder(cc, comp_uid, so_no, sdt, q);
     });
 
-    return { ok: true, so_no, so_date: formatDateOut(sdt), message: 'Purchase order saved.' };
+    return {
+      ok: true,
+      so_no,
+      so_date: formatDateOut(sdt),
+      message: 'Purchase order saved.',
+      ...(saved || {}),
+    };
   }
 
   async function deletePurchaseOrder(comp_code, comp_uid, so_no, so_date, user_name) {
@@ -843,7 +844,7 @@ function createPurchaseOrder({ runQuery, parseDateOnly, withCompTransaction, run
     }
     await runInCompTx(comp_uid, async (exec) => {
       const q = makeQuery(comp_uid, exec);
-      const existing = await loadPurchaseOrder(cc, comp_uid, no, so_date).catch(() => null);
+      const existing = await loadPurchaseOrder(cc, comp_uid, no, so_date, q).catch(() => null);
       if (!existing) {
         const err = new Error('Purchase order not found.');
         err.status = 404;

@@ -106,15 +106,12 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
     return null;
   }
 
-  async function getCpurColumns(comp_uid) {
+  async function getCpurColumns(comp_uid, query) {
     const key = String(comp_uid || '_default').trim().toUpperCase();
     if (columnCache.has(key)) return columnCache.get(key);
     try {
-      const rows = await runQuery(
-        `SELECT COLUMN_NAME FROM USER_TAB_COLUMNS WHERE TABLE_NAME = 'CPUR' ORDER BY COLUMN_ID`,
-        {},
-        comp_uid
-      );
+      const sql = `SELECT COLUMN_NAME FROM USER_TAB_COLUMNS WHERE TABLE_NAME = 'CPUR' ORDER BY COLUMN_ID`;
+      const rows = query ? await query(sql, {}) : await runQuery(sql, {}, comp_uid);
       const set = new Set((rows || []).map((r) => String(r.COLUMN_NAME ?? r.column_name).toUpperCase()));
       columnCache.set(key, set);
       return set;
@@ -192,15 +189,13 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
     };
   }
 
-  async function nextNo(comp_code, comp_uid) {
+  async function nextNo(comp_code, comp_uid, query) {
     const cc = Number(comp_code) || 0;
-    const rows = await runQuery(
-      `SELECT NVL(MAX(R_NO), 0) + 1 AS NEXT_NO
+    const sql = `SELECT NVL(MAX(R_NO), 0) + 1 AS NEXT_NO
        FROM CPUR
-       WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = :type`,
-      { comp_code: cc, type: CPUR_TYPE },
-      comp_uid
-    );
+       WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = :type`;
+    const binds = { comp_code: cc, type: CPUR_TYPE };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_NO ?? rows?.[0]?.next_no ?? 1) || 1;
   }
 
@@ -245,21 +240,19 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
     return rows || [];
   }
 
-  async function nextLot(comp_code, comp_uid, item_code) {
+  async function nextLot(comp_code, comp_uid, item_code, query) {
     const cc = Number(comp_code) || 0;
     const item = Number(item_code) || 0;
     if (!item) return 1;
-    const rows = await runQuery(
-      `SELECT NVL(MAX(LOT), 0) + 1 AS NEXT_LOT
+    const sql = `SELECT NVL(MAX(LOT), 0) + 1 AS NEXT_LOT
        FROM CPUR
-       WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = :type AND ITEM_CODE = :item_code`,
-      { comp_code: cc, type: CPUR_TYPE, item_code: item },
-      comp_uid
-    );
+       WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = :type AND ITEM_CODE = :item_code`;
+    const binds = { comp_code: cc, type: CPUR_TYPE, item_code: item };
+    const rows = query ? await query(sql, binds) : await runQuery(sql, binds, comp_uid);
     return Number(rows?.[0]?.NEXT_LOT ?? rows?.[0]?.next_lot ?? 1) || 1;
   }
 
-  async function loadOne(comp_code, comp_uid, r_no, r_date) {
+  async function loadOne(comp_code, comp_uid, r_no, r_date, query) {
     const cc = Number(comp_code) || 0;
     const no = Number(r_no) || 0;
     if (!no) {
@@ -288,17 +281,17 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
       binds.r_date = d;
     }
     sql += ' ORDER BY A.R_DATE DESC';
+    const run = (qsql, qbinds) => (query ? query(qsql, qbinds) : runQuery(qsql, qbinds, comp_uid));
     let rows;
     try {
-      rows = await runQuery(sql, binds, comp_uid);
+      rows = await run(sql, binds);
     } catch (err) {
       if (!/ORA-00904|ORA-00942|invalid identifier/i.test(String(err.message || ''))) throw err;
-      rows = await runQuery(
+      rows = await run(
         `SELECT A.* FROM CPUR A
          WHERE A.COMP_CODE = :comp_code AND TRIM(A.TYPE) = :type AND A.R_NO = :r_no
          ORDER BY A.R_DATE DESC`,
-        { comp_code: cc, type: CPUR_TYPE, r_no: no },
-        comp_uid
+        { comp_code: cc, type: CPUR_TYPE, r_no: no }
       );
     }
     if (!rows?.length) {
@@ -761,9 +754,7 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
     }
 
     let rNo = Number(h.r_no) || 0;
-    if (!rNo) rNo = await nextNo(cc, comp_uid);
     let lot = Number(h.lot) || 0;
-    if (!lot) lot = await nextLot(cc, comp_uid, h.item_code);
 
     const bags = num(h.bags);
     const katta = num(h.katta);
@@ -772,6 +763,22 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
     const rate = num(h.rate);
     let amount = num(h.amount);
     if (!amount && weight && rate) amount = Math.round(weight * rate * 100) / 100;
+
+    const runTx =
+      typeof withCompTransaction === 'function'
+        ? (fn) => withCompTransaction(comp_uid, fn)
+        : async (fn) => {
+            const exec = (q, b) => runQuery(q, b, comp_uid, { autoCommit: true });
+            return fn(exec);
+          };
+
+    return runTx(async (exec) => {
+      const q = async (sql, binds = {}) => {
+        const result = await exec(sql, binds);
+        return result?.rows ?? result;
+      };
+      if (!rNo) rNo = await nextNo(cc, comp_uid, q);
+      if (!lot) lot = await nextLot(cc, comp_uid, h.item_code, q);
 
     const header = {
       ...h,
@@ -787,7 +794,7 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
       qnty: bags + katta + hkatta,
     };
 
-    const cols = await getCpurColumns(comp_uid);
+    const cols = await getCpurColumns(comp_uid, q);
     const { sql, active } = buildInsertSql(cols);
     const allBinds = {
       comp_code: cc,
@@ -838,15 +845,6 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
       binds[f.bind] = allBinds[f.bind];
     }
 
-    const runTx =
-      typeof withCompTransaction === 'function'
-        ? (fn) => withCompTransaction(comp_uid, fn)
-        : async (fn) => {
-            const exec = (q, b) => runQuery(q, b, comp_uid, { autoCommit: true });
-            return fn(exec);
-          };
-
-    await runTx(async (exec) => {
       await exec(
         `DELETE FROM CPUR
          WHERE COMP_CODE = :comp_code AND TRIM(TYPE) = :type AND R_NO = :r_no
@@ -854,9 +852,8 @@ function createConsignmentStock({ runQuery, parseDateOnly, withCompTransaction }
         { comp_code: cc, type: CPUR_TYPE, r_no: rNo, r_date: rDateBind }
       );
       await exec(sql, binds);
+      return loadOne(cc, comp_uid, rNo, formatDateOut(rDateBind), q);
     });
-
-    return loadOne(cc, comp_uid, rNo, formatDateOut(rDateBind));
   }
 
   async function deleteVoucher(comp_code, comp_uid, r_no, r_date, mod_reason) {
