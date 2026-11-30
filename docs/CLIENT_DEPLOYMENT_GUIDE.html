@@ -56,7 +56,7 @@
     <li>Start services (grainfas_start_Services.bat)</li>
     <li>Verify on PC and phone</li>
     <li>Auto-start after reboot (Task Scheduler)</li>
-    <li>Update app from Git later</li>
+    <li>First Git clone, then later updates</li>
     <li>Optional: VFP remote invoice upload / WhatsApp PDF</li>
     <li>Troubleshooting</li>
     <li>Quick command cheat-sheet</li>
@@ -221,15 +221,37 @@ schtasks /Run /TN $task</pre>
 <p>Test after reboot, or run:</p>
 <pre>schtasks /Run /TN "GFAS-rbak-AppStack"</pre>
 
-<h2>10. Update app from Git later</h2>
-<p>Manual update anytime:</p>
-<pre>cd D:\GFASORCL\APPTEST
-powershell -ExecutionPolicy Bypass -File .\update-from-git.ps1 -Branch main
+<h2>10. First Git clone (this PC has no .git)</h2>
+<p>Run this once when <code>update-from-git.ps1</code> says <strong>.git missing</strong>. Stay on <code>F:\GFASORCL\APPTEST</code>. Do not clone to <code>D:\</code> or <code>E:\</code>. The tunnel uses the files in the <code>F:</code> folder.</p>
+<p>Paste the whole block. The first <code>cd</code> leaves the app folder so the rename can succeed. GitHub may ask you to sign in: use a personal access token, not the account password.</p>
+<pre>cd F:\GFASORCL
+Rename-Item -LiteralPath "F:\GFASORCL\APPTEST" -NewName "APPTEST_old"
+git clone -b cursor/dispatch-challan-hub-entry https://github.com/DBHATIA182/MYFAS_GFASORCL.git F:\GFASORCL\APPTEST
+Copy-Item "F:\GFASORCL\APPTEST_old\connection.config.json" "F:\GFASORCL\APPTEST\" -Force
+Copy-Item "F:\GFASORCL\APPTEST_old\config.yml" "F:\GFASORCL\APPTEST\" -Force
+Copy-Item "F:\GFASORCL\APPTEST_old\99a41bff-72ae-47f6-80fe-93d15c7a3a0d.json" "F:\GFASORCL\APPTEST\" -Force
+cd F:\GFASORCL\APPTEST
+npm.cmd ci
+npm.cmd run build
+.\grainfas_start_Services.bat</pre>
+<div class="note">
+  Use <code>npm.cmd</code>, not <code>npm</code>. On these PCs PowerShell blocks <code>npm.ps1</code> (“running scripts is disabled”).
+  <code>config.yml</code> must keep <code>credentials-file: F:\GFASORCL\APPTEST\99a41bff-72ae-47f6-80fe-93d15c7a3a0d.json</code> (full drive path).
+</div>
+<div class="warn">
+  If <code>git clone</code> fails, put the old folder back and start the site again:
+  <code>Rename-Item F:\GFASORCL\APPTEST_old APPTEST</code> then <code>.\grainfas_start_Services.bat</code>.
+</div>
+
+<h2>10A. Later Git updates</h2>
+<p>After the folder is a clone, do not rename it again:</p>
+<pre>cd F:\GFASORCL\APPTEST
+powershell -ExecutionPolicy Bypass -File .\update-from-git.ps1 -Branch cursor/dispatch-challan-hub-entry
 .\grainfas_start_Services.bat</pre>
 <p>Optional scheduled Git update (if file exists): right-click <code>setup-gfasorcl-git-update.cmd</code> → Run as administrator.<br/>
 Task name: <code>git_dal_update</code></p>
 <div class="warn">
-  After Git update, re-check that <code>connection.config.json</code>, <code>config.yml</code>, and tunnel JSON were not overwritten. Restore from backup if needed.
+  The update keeps Git-ignored client files: <code>connection.config.json</code>, <code>config.yml</code>, and the tunnel JSON. Confirm those three are still present after the update.
 </div>
 
 <h2>11. Optional: VFP remote invoice upload / WhatsApp PDF</h2>
@@ -246,6 +268,10 @@ Task name: <code>git_dal_update</code></p>
 <h2>12. Troubleshooting</h2>
 <table>
   <tr><th>Problem</th><th>Fix</th></tr>
+  <tr>
+    <td><code>npm.ps1</code> cannot be loaded / running scripts is disabled</td>
+    <td>Run <code>npm.cmd ci</code> and <code>npm.cmd run build</code>. Do not type <code>npm ci</code> in PowerShell.</td>
+  </tr>
   <tr>
     <td><code>setup-....ps1</code> is not recognized</td>
     <td>Use <code>.\script.ps1</code> (dot-slash). Example: <code>.\setup-client.ps1</code></td>
@@ -285,8 +311,17 @@ powershell -ExecutionPolicy Bypass -File .\setup-client.ps1 -ClientKey "rbak" -O
 REM Start stack
 .\grainfas_start_Services.bat
 
-REM Update from Git later
-powershell -ExecutionPolicy Bypass -File .\update-from-git.ps1 -Branch main
+REM First clone when .git is missing (once). Then npm.cmd ci, npm.cmd run build, grainfas_start_Services.bat
+cd F:\GFASORCL
+Rename-Item -LiteralPath "F:\GFASORCL\APPTEST" -NewName "APPTEST_old"
+git clone -b cursor/dispatch-challan-hub-entry https://github.com/DBHATIA182/MYFAS_GFASORCL.git F:\GFASORCL\APPTEST
+Copy-Item "F:\GFASORCL\APPTEST_old\connection.config.json" "F:\GFASORCL\APPTEST\" -Force
+Copy-Item "F:\GFASORCL\APPTEST_old\config.yml" "F:\GFASORCL\APPTEST\" -Force
+Copy-Item "F:\GFASORCL\APPTEST_old\99a41bff-72ae-47f6-80fe-93d15c7a3a0d.json" "F:\GFASORCL\APPTEST\" -Force
+
+REM Later updates (folder already has .git)
+cd F:\GFASORCL\APPTEST
+powershell -ExecutionPolicy Bypass -File .\update-from-git.ps1 -Branch cursor/dispatch-challan-hub-entry
 .\grainfas_start_Services.bat
 
 REM Test autostart task

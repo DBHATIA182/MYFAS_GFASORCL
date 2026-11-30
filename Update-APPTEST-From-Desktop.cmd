@@ -2,8 +2,8 @@
 setlocal EnableExtensions EnableDelayedExpansion
 title APPTEST One-Click Update
 
-REM APP_ROOT = this .cmd file's folder (D:\GFASORCL\APPTEST, E:\..., etc.).
-REM Optional override example: set "APP_ROOT=D:\GFASORCL\APPTEST"
+REM APP_ROOT = this .cmd file's folder (\GFASORCL\APPTEST, E:\..., etc.).
+REM Optional override example: set "APP_ROOT=\GFASORCL\APPTEST"
 set "APP_ROOT=%~dp0"
 set "APP_ROOT=%APP_ROOT:~0,-1%"
 set "BRANCH=main"
