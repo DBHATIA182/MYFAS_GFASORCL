@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
 import ReportTable from '../components/ReportTable';
+import SaleBillPrintModal from '../components/SaleBillPrintModal';
 import { generatePDF, sharePdfWithWhatsApp } from '../utils/pdfgenerator';
 import { downloadExcelRows } from '../utils/excelExport';
 import { toInputDateString, toOracleDate, toDisplayDate, getCurBal, formatCurBal } from '../utils/dateFormat';
@@ -14,6 +15,7 @@ import {
   handleReportDateEnter,
 } from '../utils/reportFormFocus';
 import ReportToolbarActions from '../components/ReportToolbarActions';
+import { formatLedgerVoucherApiError } from '../utils/apiLabel';
 
 const DEFAULT_HISTORY_START_DATE = '2001-04-01';
 
@@ -64,6 +66,11 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
   const [reportData, setReportData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [billPrintOpen, setBillPrintOpen] = useState(false);
+  const [billPrintParams, setBillPrintParams] = useState(null);
+  const [voucherRows, setVoucherRows] = useState([]);
+  const [voucherTitle, setVoucherTitle] = useState('');
+  const [showVoucher, setShowVoucher] = useState(false);
   const formRef = useRef(null);
   const partySearchInputRef = useRef(null);
   const billStartInputRef = useRef(null);
@@ -83,11 +90,89 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
     formData.customerLedgerDrilldown?.returnSlide === 34;
 
   const handleReportBack = () => {
+    if (showVoucher) {
+      setShowVoucher(false);
+      return;
+    }
     if (openedFromOverdue) {
       onPrev?.();
       return;
     }
     setShowReport(false);
+  };
+
+  /** Same as the account ledger: SL / SE / CN open the sale bill. Bill type is B_TYPE on this report. */
+  const openLedgerSaleBill = (row) => {
+    const vrType = row.VR_TYPE ?? row.vr_type;
+    const ledgerLineType = row.TYPE ?? row.type ?? row.B_TYPE ?? row.b_type;
+    const billNo = row.VR_NO ?? row.vr_no;
+    const billDt = row.VR_DATE ?? row.vr_date;
+    const ymd = toInputDateString(billDt);
+    const oracleDt = toOracleDate(ymd);
+    const saleType = vrType != null && String(vrType).trim() !== '' ? String(vrType).trim() : '';
+    if (!saleType) {
+      alert('Cannot open sale bill: missing vr_type (maps to sale.type).');
+      return;
+    }
+    if (billNo == null || String(billNo).trim() === '' || !oracleDt) {
+      alert('Cannot open sale bill: missing vr_no or vr_Date.');
+      return;
+    }
+    const bTypeFromLedger = ledgerLineType != null && String(ledgerLineType).trim() !== '' ? String(ledgerLineType).trim() : ' ';
+    const ptypeNum = typeof vrType === 'number' ? vrType : parseInt(String(vrType ?? '').trim(), 10);
+    setBillPrintParams({
+      type: saleType,
+      ...(Number.isFinite(ptypeNum) && ptypeNum >= 1 && ptypeNum <= 9 ? { oracleTypeNum: ptypeNum } : {}),
+      billNo: String(billNo).trim(),
+      bType: bTypeFromLedger,
+      oracleDt,
+      compYear: String(formData.comp_year ?? formData.COMP_YEAR ?? '').trim(),
+      label: `Sale bill — sale.type=${saleType} · bill_no=${String(billNo)} · b_type=${bTypeFromLedger.trim() || ' '} · ${toDisplayDate(ymd)}`,
+    });
+    setBillPrintOpen(true);
+  };
+
+  /** Same as the account ledger: any other voucher opens its ledger lines. */
+  const runLedgerVoucher = async (row) => {
+    const vrType = row.VR_TYPE ?? row.vr_type;
+    const vrNo = row.VR_NO ?? row.vr_no;
+    const vrDate = row.VR_DATE ?? row.vr_date;
+    if (!vrType) {
+      alert('Cannot open voucher: missing vr_type on this row.');
+      return;
+    }
+    const n = Number(vrNo);
+    if (!Number.isFinite(n) || n <= 0) return;
+    const ymd = toInputDateString(vrDate);
+    if (!ymd) {
+      alert('Could not read voucher date on this line.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const { data } = await axios.get(`${apiBase}/api/ledger-voucher`, {
+        params: {
+          comp_code: compCode,
+          vr_type: String(vrType),
+          vr_date: toOracleDate(ymd),
+          vr_no: n,
+          comp_uid: compUid,
+        },
+      });
+      const rows = Array.isArray(data) ? data : [];
+      if (rows.length === 0) {
+        alert('No voucher lines found for this voucher.');
+        return;
+      }
+      setVoucherRows(rows);
+      setVoucherTitle(`${String(vrType)} ${n} · ${toDisplayDate(ymd)}`);
+      setShowVoucher(true);
+    } catch (err) {
+      alert('Error: ' + formatLedgerVoucherApiError(err, apiBase));
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
@@ -326,6 +411,42 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
     return sharePdfWithWhatsApp('bill-ledger', reportData, pdfMeta, shareText);
   };
 
+  if (showVoucher && voucherRows.length > 0) {
+    return (
+      <div className="slide slide-report slide-report--mobile-toolbar-row slide-report--bill-ledger">
+        <SessionInfoLine formData={formData} helpReportId="customer-ledger" />
+        <div className="report-toolbar">
+          <h2>Voucher entries</h2>
+          <ReportToolbarActions
+            reportId="customer-ledger"
+            helpViewKey="voucher"
+            onBack={() => setShowVoucher(false)}
+            backLabel="← Back to ledger"
+            showPdf={false}
+            showWhatsApp={false}
+            onExcel={() => {
+              try {
+                downloadExcelRows(voucherRows, 'Voucher', `${compName}_Voucher_${voucherTitle.replace(/\s+/g, '_')}`);
+              } catch (e) {
+                alert(String(e?.message || e));
+              }
+            }}
+          />
+        </div>
+        <p className="ledger-report-voucher-ref">
+          Voucher: <strong>{voucherTitle}</strong>
+        </p>
+        <p className="compdet-date-hint">All accounts posted on this voucher (LEDGER).</p>
+        <ReportTable data={voucherRows} type="ledger-voucher" />
+        <div className="button-group">
+          <button type="button" className="btn btn-secondary" onClick={() => setShowVoucher(false)}>
+            ← Back to ledger
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (showReport && reportData.length > 0) {
     return (
       <div className="slide slide-report slide-report--mobile-toolbar-row slide-report--bill-ledger">
@@ -375,6 +496,8 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             type="bill-ledger"
             billLedgerInterest={requireInterest === 'Y'}
             billLedgerKind={ledgerKind}
+            onVoucherClick={runLedgerVoucher}
+            onLedgerSaleBillClick={openLedgerSaleBill}
             meta={{
               billLedgerCompanyName: compName,
               billLedgerPartyCode: selectedCode,
@@ -390,6 +513,18 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             ← Back
           </button>
         </div>
+        <SaleBillPrintModal
+          open={billPrintOpen}
+          onClose={() => {
+            setBillPrintOpen(false);
+            setBillPrintParams(null);
+          }}
+          apiBase={apiBase}
+          compCode={compCode}
+          compUid={compUid}
+          billParams={billPrintParams}
+          companyName={compName}
+        />
       </div>
     );
   }

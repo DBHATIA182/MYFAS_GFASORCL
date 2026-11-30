@@ -863,8 +863,37 @@ export default function ReportTable({
               const vrDt = row.VR_DATE ?? row.vr_date;
               const vDt = row.V_DATE ?? row.v_date;
               const cl = parseFloat(row.CL_BALANCE ?? row.cl_balance ?? 0) || 0;
+              const vrType = row.VR_TYPE ?? row.vr_type;
+              const vrNo = row.VR_NO ?? row.vr_no;
+              const vrUpper = vrType ? String(vrType).toUpperCase() : '';
+              const canSaleBill =
+                typeof onLedgerSaleBillClick === 'function' &&
+                vrUpper &&
+                LEDGER_SALE_VR_TYPES.has(vrUpper) &&
+                vrNo != null &&
+                String(vrNo).trim() !== '' &&
+                Number(vrNo) > 0;
+              const canDrill =
+                !canSaleBill &&
+                typeof onVoucherClick === 'function' &&
+                vrNo != null &&
+                String(vrNo).trim() !== '' &&
+                Number(vrNo) > 0;
+              const clickable = canSaleBill || canDrill;
               return (
-                <tr key={i}>
+                <tr
+                  key={i}
+                  className={clickable ? 'clickable-row' : undefined}
+                  title={clickable ? 'Open this entry' : undefined}
+                  onClick={
+                    clickable
+                      ? () => {
+                          if (canSaleBill) onLedgerSaleBillClick(row);
+                          else onVoucherClick(row);
+                        }
+                      : undefined
+                  }
+                >
                   <td
                     className="col-bill-ledger-bill-no"
                     title={String(row.BILL_NO ?? row.bill_no ?? '')}
