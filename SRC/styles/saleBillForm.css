@@ -196,3 +196,266 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Phone width and the app Mobile view. Sale, sale return, export sale, and export sale return share this form. */
+@media (max-width: 760px) {
+  .slide-113-sale-bill,
+  .sb-entry-form {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  .sb-entry-form .pb-mock-header {
+    padding: 0.55rem;
+  }
+
+  .sb-entry-form .pb-mock-header__row--r1,
+  .sb-entry-form .pb-mock-header__row--r2,
+  .sb-entry-form .pb-mock-header__row--r3 {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem 0.65rem;
+  }
+
+  .sb-entry-form .pb-mock-inp,
+  .sb-entry-form .pb-mock-cell__val,
+  .sb-entry-form .voucher-dmy-date input {
+    min-height: 40px;
+    height: auto;
+    font-size: 16px;
+  }
+
+  .sb-entry-form .pb-help-btn {
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .sb-entry-form .pb-hdr-summary {
+    max-width: none;
+    margin-left: 0;
+  }
+
+  .sb-entry-form .pb-hdr-summary__row--qty {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .sb-entry-form .pb-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .sb-entry-form .pb-lines-wrap,
+  .sb-entry-form .pb-tab-panel {
+    max-width: 100%;
+  }
+
+  .sb-entry-form .sb-bill-exp-grid,
+  .sb-entry-form .pb-bill-exp-grid,
+  .sb-entry-form .pb-bill-exp-bottom {
+    grid-template-columns: 1fr;
+  }
+}
+
+.app--mobile .slide-113-sale-bill,
+.app--mobile .sb-entry-form {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.app--mobile .sb-entry-form .pb-mock-header {
+  padding: 0.55rem;
+}
+
+.app--mobile .sb-entry-form .pb-mock-header__row--r1,
+.app--mobile .sb-entry-form .pb-mock-header__row--r2,
+.app--mobile .sb-entry-form .pb-mock-header__row--r3 {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem 0.65rem;
+}
+
+.app--mobile .sb-entry-form .pb-mock-inp,
+.app--mobile .sb-entry-form .pb-mock-cell__val,
+.app--mobile .sb-entry-form .voucher-dmy-date input {
+  min-height: 40px;
+  height: auto;
+  font-size: 16px;
+}
+
+.app--mobile .sb-entry-form .pb-help-btn {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.app--mobile .sb-entry-form .pb-hdr-summary {
+  max-width: none;
+  margin-left: 0;
+}
+
+.app--mobile .sb-entry-form .pb-hdr-summary__row--qty {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.app--mobile .sb-entry-form .pb-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.app--mobile .sb-entry-form .pb-lines-wrap,
+.app--mobile .sb-entry-form .pb-tab-panel {
+  max-width: 100%;
+}
+
+.app--mobile .sb-entry-form .sb-bill-exp-grid,
+.app--mobile .sb-entry-form .pb-bill-exp-grid,
+.app--mobile .sb-entry-form .pb-bill-exp-bottom {
+  grid-template-columns: 1fr;
+}
+
+.sb-summary-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.85rem;
+}
+
+.sb-summary-strip span {
+  white-space: nowrap;
+}
+
+.sb-summary-strip b {
+  font-weight: 700;
+  margin-right: 0.2rem;
+}
+
+@media (max-width: 760px) {
+  .sb-entry-form.voucher-entry-form {
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .sb-entry-form .purchase-bill-form__toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+  }
+
+  .sb-entry-form .pb-entry-toolbar--single {
+    width: 100%;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-height: none !important;
+    min-height: 36px;
+    gap: 0.35rem;
+    padding-bottom: 2px;
+  }
+
+  .sb-entry-form .pb-entry-toolbar--single .gfas-toolbar-btn {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 0.7rem !important;
+    font-size: 0.78rem !important;
+    border-radius: 8px !important;
+  }
+
+  .sb-entry-form .purchase-bill-form__perms {
+    justify-content: flex-end;
+  }
+
+  .sb-entry-form .sb-summary-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    padding: 0.45rem;
+  }
+
+  .sb-entry-form .sb-summary-strip span {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    min-width: 0;
+    padding: 0.35rem 0.45rem;
+    background: #fff;
+    border: 1px solid #dbeafe;
+    border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sb-entry-form .sb-summary-strip b {
+    margin: 0;
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+}
+
+.app--mobile .sb-entry-form.voucher-entry-form {
+  padding: 10px;
+  border-radius: 14px;
+}
+
+.app--mobile .sb-entry-form .purchase-bill-form__toolbar-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.app--mobile .sb-entry-form .pb-entry-toolbar--single {
+  width: 100%;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-height: none !important;
+  min-height: 36px;
+  gap: 0.35rem;
+  padding-bottom: 2px;
+}
+
+.app--mobile .sb-entry-form .pb-entry-toolbar--single .gfas-toolbar-btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 0.7rem !important;
+  font-size: 0.78rem !important;
+  border-radius: 8px !important;
+}
+
+.app--mobile .sb-entry-form .purchase-bill-form__perms {
+  justify-content: flex-end;
+}
+
+.app--mobile .sb-entry-form .sb-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0.45rem;
+}
+
+.app--mobile .sb-entry-form .sb-summary-strip span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  padding: 0.35rem 0.45rem;
+  background: #fff;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.app--mobile .sb-entry-form .sb-summary-strip b {
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}

@@ -843,6 +843,8 @@ const { createExpVoucher } = require('./server/expVoucher.cjs');
 const { createDcNote } = require('./server/dcNote.cjs');
 const { createConsignmentStock } = require('./server/consignmentStock.cjs');
 const { createPurchaseTdsReports } = require('./server/purchaseTdsReports.cjs');
+const { createJobBill } = require('./server/jobBill.cjs');
+const { createSaleExtra } = require('./server/saleExtra.cjs');
 const { buildIncomeTaxReport } = createIncomeTaxReports(runQuery);
 const { buildOtherReport } = createOtherReports(runQuery);
 const { buildLedgerReport } = createLedgerReports(runQuery);
@@ -908,6 +910,16 @@ const goodsInwardApi = createGoodsInward({
   parseDateOnly,
   withCompTransaction,
   runHubQuery: runGrainfasHubQuery,
+});
+const jobBillApi = createJobBill({
+  runQuery,
+  parseDateOnly,
+  withCompTransaction,
+});
+const saleExtraApi = createSaleExtra({
+  runQuery,
+  parseDateOnly,
+  withCompTransaction,
 });
 const dispatchChallanApi = createDispatchChallan({
   runQuery,
@@ -28651,6 +28663,8 @@ voucherEntryApi.registerRoutes(app);
 purchaseOrderApi.registerRoutes(app);
 salesOrderApi.registerRoutes(app);
 dispatchChallanApi.registerRoutes(app);
+jobBillApi.registerRoutes(app);
+saleExtraApi.registerRoutes(app);
 goodsInwardApi.registerRoutes(app);
 purchaseBillApi.registerRoutes(app);
 expVoucherApi.registerRoutes(app);

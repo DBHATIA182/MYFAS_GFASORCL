@@ -26,6 +26,8 @@ export const DISPATCH_CHALLAN_SLIDE = 110;
 export const DISPATCH_CHALLAN_HUB_SLIDE = 111;
 export const SALES_RECORDS_HUB_SLIDE = 112;
 export const SALE_BILL_SLIDE = 113;
+export const JOB_WORK_SALE_SLIDE = 114;
+export const SALE_OTHER_ITEM_SLIDE = 115;
 
 /** Live voucher entry hubs (Add/Edit/Delete + related actions). */
 export { CASH_VOUCHER_ENTRY_SLIDE, BANK_VOUCHER_ENTRY_SLIDE, JOURNAL_VOUCHER_ENTRY_SLIDE };
@@ -1171,6 +1173,8 @@ export const TRANSACTION_MODULE_ITEMS = [
     description: 'Job work sale bill',
     vfpCommand: "DO FORM JOBBILL WITH 'JB',G_BLNKDT,0",
     vfpFiles: ['forms/jobbill.scx'],
+    implemented: true,
+    slide: JOB_WORK_SALE_SLIDE,
   },
   {
     id: 'sale-other-item',
@@ -1181,6 +1185,8 @@ export const TRANSACTION_MODULE_ITEMS = [
     vfpCommand: "DO FORM SALE_EXTRA WITH 'SX',CTOD('  /  /    '),0,'','N'",
     vfpFiles: ['forms/sale_extra.scx'],
     vfpNote: 'ALT+F3',
+    implemented: true,
+    slide: SALE_OTHER_ITEM_SLIDE,
   },
   {
     id: 'performa-invoice',

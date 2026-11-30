@@ -102,6 +102,8 @@ import Slide110DispatchChallan from './slides/Slide110DispatchChallan';
 import Slide111DispatchChallanHub from './slides/Slide111DispatchChallanHub';
 import Slide112SalesRecordsHub from './slides/Slide112SalesRecordsHub';
 import Slide113SaleBill from './slides/Slide113SaleBill';
+import Slide114JobWorkSaleBill from './slides/Slide114JobWorkSaleBill';
+import Slide115SaleOtherItem from './slides/Slide115SaleOtherItem';
 import Slide98GoodsInward from './slides/Slide98GoodsInward';
 import Slide107ConsignmentStock from './slides/Slide107ConsignmentStock';
 import Slide25PurchaseBill from './slides/Slide25PurchaseBill';
@@ -165,6 +167,8 @@ import {
   DISPATCH_CHALLAN_HUB_SLIDE,
   SALES_RECORDS_HUB_SLIDE,
   SALE_BILL_SLIDE,
+  JOB_WORK_SALE_SLIDE,
+  SALE_OTHER_ITEM_SLIDE,
   GOODS_INWARD_SLIDE,
   CONSIGNMENT_STOCK_SLIDE,
   PURCHASE_BILL_SLIDE,
@@ -2906,6 +2910,22 @@ function App() {
             formData={formData}
             userName={loginUserName}
             onNavigateSlide={navigateToSlide}
+            onPrev={backFromSalesRecordsChild}
+          />
+        )}
+        {currentSlide === JOB_WORK_SALE_SLIDE && (
+          <Slide114JobWorkSaleBill
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={backFromSalesRecordsChild}
+          />
+        )}
+        {currentSlide === SALE_OTHER_ITEM_SLIDE && (
+          <Slide115SaleOtherItem
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
             onPrev={backFromSalesRecordsChild}
           />
         )}

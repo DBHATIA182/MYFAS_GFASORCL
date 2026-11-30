@@ -23,6 +23,9 @@ export default function Slide113SaleBill({ apiBase, formData, userName, onPrev, 
   const screenTitle = entryMeta?.title || (
     isExportReturn ? 'Export Sale Return' : isReturn ? 'Sale Return' : isExport ? 'Export Sale Bill' : 'Sale Bill'
   );
+  const titleSplit = screenTitle.split(' — ');
+  const titleMain = titleSplit[0];
+  const titleSub = titleSplit.slice(1).join(' — ');
 
   return (
     <div className="slide voucher-entry-hub voucher-entry-hub--sale">
@@ -33,7 +36,10 @@ export default function Slide113SaleBill({ apiBase, formData, userName, onPrev, 
             userName={userName}
             actions={
               <>
-                <h2 className="voucher-entry-hub__screen-title">{screenTitle}</h2>
+                <h2 className="voucher-entry-hub__screen-title">
+                  <span>{titleMain}</span>
+                  {titleSub ? <span className="voucher-entry-hub__screen-title-sub">{titleSub}</span> : null}
+                </h2>
                 <SessionToolbarChrome
                   helpReportId={
                     isExportReturn

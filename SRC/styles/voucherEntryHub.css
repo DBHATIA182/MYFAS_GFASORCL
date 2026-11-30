@@ -208,6 +208,39 @@
   line-height: 1.2;
 }
 
+/* Sale, sale return, export sale, export return, job work, and sale others share this hub. */
+.voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact {
+  margin-bottom: 8px;
+}
+
+.voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact .session-info-line--with-actions {
+  margin-bottom: 0;
+}
+
+.voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact .company-info {
+  margin-bottom: 0;
+  padding: 0.4rem 0.7rem;
+}
+
+.voucher-entry-hub--sale .voucher-entry-hub__screen-title {
+  margin: 0;
+  padding: 0;
+  border: none;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: #1e3a8a;
+  white-space: nowrap;
+  line-height: 1.2;
+  min-width: 0;
+}
+
+.voucher-entry-hub__screen-title-sub {
+  margin-left: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
 .voucher-entry-hub--purchase .voucher-entry-hub__primary:has(.cstock-form) {
   margin-bottom: 8px;
 }
@@ -266,4 +299,111 @@
 .module-rights-panel__icon-glyph .gfas-toolbar-btn__icon-svg {
   width: 13px;
   height: 13px;
+}
+
+/* Phone and the app Mobile view: one company line, then the screen title. */
+@media (max-width: 760px) {
+  .voucher-entry-hub--sale .voucher-entry-hub__shell {
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .voucher-entry-hub--sale .voucher-entry-hub__head,
+  .voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact {
+    margin-bottom: 8px;
+  }
+
+  .voucher-entry-hub--sale .session-info-line--with-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .voucher-entry-hub--sale .company-info {
+    padding: 0.32rem 0.65rem;
+    font-size: 0.72rem;
+    background: #fff;
+    border-radius: 10px;
+  }
+
+  .voucher-entry-hub--sale .app-session-line__text {
+    display: block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .voucher-entry-hub--sale .session-info-line__actions {
+    width: 100%;
+    min-width: 0;
+    justify-content: space-between;
+    gap: 0.35rem;
+  }
+
+  .voucher-entry-hub--sale .voucher-entry-hub__screen-title {
+    flex: 1 1 auto;
+    overflow: hidden;
+    font-size: 1.12rem;
+  }
+
+  .voucher-entry-hub--sale .voucher-entry-hub__screen-title > span:first-child {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .voucher-entry-hub--sale .voucher-entry-hub__screen-title-sub {
+    display: none;
+  }
+}
+
+.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__shell {
+  padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__head,
+.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact {
+  margin-bottom: 8px;
+}
+
+.app--mobile .voucher-entry-hub--sale .session-info-line--with-actions {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.app--mobile .voucher-entry-hub--sale .company-info {
+  padding: 0.32rem 0.65rem;
+  font-size: 0.72rem;
+  background: #fff;
+  border-radius: 10px;
+}
+
+.app--mobile .voucher-entry-hub--sale .app-session-line__text {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app--mobile .voucher-entry-hub--sale .session-info-line__actions {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__screen-title {
+  flex: 1 1 auto;
+  overflow: hidden;
+  font-size: 1.12rem;
+}
+
+.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__screen-title > span:first-child {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__screen-title-sub {
+  display: none;
 }
