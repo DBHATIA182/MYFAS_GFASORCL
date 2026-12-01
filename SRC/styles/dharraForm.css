@@ -1,0 +1,257 @@
+.dharra-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+
+.dharra-form__head {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+  padding: 0.65rem;
+  background: #fff;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+}
+
+.dharra-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.dharra-form__field label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.dharra-form__inline {
+  display: flex;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.dharra-form__inline .form-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.dharra-form__name {
+  align-self: end;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  font-size: 0.82rem;
+  color: #1e3a8a;
+  font-weight: 600;
+}
+
+.dharra-grid-card {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #0ea5e9;
+  border-radius: 10px;
+  padding: 0.45rem 0.55rem 0.55rem;
+}
+
+.dharra-grid-card--rec {
+  border-left-color: #16a34a;
+}
+
+.dharra-grid-card h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.86rem;
+  color: #0f172a;
+}
+
+.dharra-grid-wrap {
+  overflow: auto;
+  max-height: min(38vh, 360px);
+  max-width: 100%;
+}
+
+.dharra-grid {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.dharra-grid th {
+  position: sticky;
+  top: 0;
+  background: #1e293b;
+  color: #f8fafc;
+  font-weight: 700;
+  padding: 0.35rem 0.4rem;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.dharra-grid td {
+  padding: 0.15rem 0.2rem;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.dharra-grid .form-input {
+  min-width: 4.5rem;
+  width: 5.5rem;
+  box-sizing: border-box;
+}
+
+.dharra-grid .dharra-wide {
+  min-width: 8rem;
+  width: 9rem;
+}
+
+.dharra-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 1rem;
+  margin: 0;
+  padding: 0.4rem 0.55rem;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #1e3a8a;
+}
+
+.dharra-list {
+  width: min(96vw, 1100px);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.dharra-list__body {
+  overflow: auto;
+  min-height: 0;
+}
+
+.dharra-msg {
+  margin: 0;
+  font-size: 0.82rem;
+}
+
+.dharra-msg--err {
+  color: #b91c1c;
+}
+
+@media (max-width: 760px) {
+  .dharra-form__head {
+    grid-template-columns: 1fr 1fr;
+    padding: 0.5rem;
+  }
+
+  .dharra-form__field--wide {
+    grid-column: 1 / -1;
+  }
+
+  .dharra-form .form-input,
+  .dharra-form .voucher-dmy-date input {
+    min-height: 40px;
+    font-size: 16px;
+  }
+}
+
+.app--mobile .dharra-form__head {
+  grid-template-columns: 1fr 1fr;
+  padding: 0.5rem;
+}
+
+.app--mobile .dharra-form__field--wide {
+  grid-column: 1 / -1;
+}
+
+.app--mobile .dharra-form .form-input,
+.app--mobile .dharra-form .voucher-dmy-date input {
+  min-height: 40px;
+  font-size: 16px;
+}
+
+.dharra-checklist__sheet {
+  background: #fff;
+  border: 1px solid #dbeafe;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.dharra-checklist__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.75rem;
+  text-align: center;
+}
+
+.dharra-checklist__head strong {
+  font-size: 1rem;
+  text-transform: uppercase;
+}
+
+.dharra-checklist__head span {
+  font-size: 0.82rem;
+  color: #334155;
+}
+
+.dharra-checklist .dharra-grid-card__scroll {
+  overflow: auto;
+  max-width: 100%;
+  max-height: min(62vh, 720px);
+}
+
+.dharra-checklist__table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+}
+
+.dharra-checklist__table th,
+.dharra-checklist__table td {
+  padding: 0.28rem 0.4rem;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.dharra-checklist__table th {
+  position: sticky;
+  top: 0;
+  background: #1e293b;
+  color: #f8fafc;
+  z-index: 1;
+}
+
+.dharra-checklist__table .num,
+.dharra-checklist__table th.num {
+  text-align: right;
+}
+
+.dharra-checklist__vr td {
+  background: #eff6ff;
+  font-weight: 700;
+  color: #1e3a8a;
+}
+
+.dharra-checklist__total td,
+.dharra-checklist__grand td {
+  background: #f8fafc;
+  font-weight: 700;
+  border-top: 1px solid #94a3b8;
+}
+
+.dharra-checklist__grand td {
+  background: #e2e8f0;
+}

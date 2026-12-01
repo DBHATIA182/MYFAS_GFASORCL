@@ -845,6 +845,7 @@ const { createConsignmentStock } = require('./server/consignmentStock.cjs');
 const { createPurchaseTdsReports } = require('./server/purchaseTdsReports.cjs');
 const { createJobBill } = require('./server/jobBill.cjs');
 const { createSaleExtra } = require('./server/saleExtra.cjs');
+const { createDharra } = require('./server/dharra.cjs');
 const { buildIncomeTaxReport } = createIncomeTaxReports(runQuery);
 const { buildOtherReport } = createOtherReports(runQuery);
 const { buildLedgerReport } = createLedgerReports(runQuery);
@@ -920,6 +921,12 @@ const saleExtraApi = createSaleExtra({
   runQuery,
   parseDateOnly,
   withCompTransaction,
+});
+const dharraApi = createDharra({
+  runQuery,
+  parseDateOnly,
+  withCompTransaction,
+  runHubQuery: runGrainfasHubQuery,
 });
 const dispatchChallanApi = createDispatchChallan({
   runQuery,
@@ -28672,6 +28679,7 @@ dcNoteApi.registerRoutes(app);
 consignmentStockApi.registerRoutes(app);
 purchaseTdsReportsApi.registerRoutes(app);
 saleBillEntryApi.registerRoutes(app);
+dharraApi.registerRoutes(app);
 
 resolveActiveDbConfig()
   .then((cfg) => {

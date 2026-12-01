@@ -221,3 +221,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+.app--mobile .cstock-form__grid {
+  grid-template-columns: 1fr;
+}
+.app--mobile .cstock-form__toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-height: none;
+}
+.app--mobile .cstock-form .form-input {
+  min-height: 40px;
+  font-size: 16px;
+}

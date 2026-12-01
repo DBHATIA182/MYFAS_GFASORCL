@@ -305,3 +305,55 @@
 .exp-voucher-form__header .ev-help-inline .form-input {
   min-height: 26px;
 }
+
+@media (max-width: 760px) {
+  .exp-voucher-form__header-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .exp-voucher-form__header .form-input,
+  .exp-voucher-form__header .ev-help-inline .form-input,
+  .exp-voucher-form__footer .form-input {
+    min-height: 40px;
+    height: auto;
+    font-size: 16px;
+  }
+  .exp-voucher-form__footer {
+    grid-template-columns: 1fr;
+  }
+  .ev-summary-row,
+  .ev-summary-row--tax,
+  .ev-summary-row--tcs,
+  .ev-summary-row--tds {
+    grid-template-columns: minmax(0, 1fr) 6.2rem;
+  }
+  .exp-voucher-form__grid {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+.app--mobile .exp-voucher-form__header-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.app--mobile .exp-voucher-form__header .form-input,
+.app--mobile .exp-voucher-form__header .ev-help-inline .form-input,
+.app--mobile .exp-voucher-form__footer .form-input {
+  min-height: 40px;
+  height: auto;
+  font-size: 16px;
+}
+.app--mobile .exp-voucher-form__footer {
+  grid-template-columns: 1fr;
+}
+.app--mobile .ev-summary-row,
+.app--mobile .ev-summary-row--tax,
+.app--mobile .ev-summary-row--tcs,
+.app--mobile .ev-summary-row--tds {
+  grid-template-columns: minmax(0, 1fr) 6.2rem;
+}
+.app--mobile .exp-voucher-form__grid {
+  max-width: 100%;
+  overflow-x: auto;
+}

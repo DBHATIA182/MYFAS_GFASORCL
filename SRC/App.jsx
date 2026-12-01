@@ -104,6 +104,8 @@ import Slide112SalesRecordsHub from './slides/Slide112SalesRecordsHub';
 import Slide113SaleBill from './slides/Slide113SaleBill';
 import Slide114JobWorkSaleBill from './slides/Slide114JobWorkSaleBill';
 import Slide115SaleOtherItem from './slides/Slide115SaleOtherItem';
+import Slide116Dharra from './slides/Slide116Dharra';
+import Slide117DharraChecklist from './slides/Slide117DharraChecklist';
 import Slide98GoodsInward from './slides/Slide98GoodsInward';
 import Slide107ConsignmentStock from './slides/Slide107ConsignmentStock';
 import Slide25PurchaseBill from './slides/Slide25PurchaseBill';
@@ -169,6 +171,8 @@ import {
   SALE_BILL_SLIDE,
   JOB_WORK_SALE_SLIDE,
   SALE_OTHER_ITEM_SLIDE,
+  DHARRA_SLIDE,
+  DHARRA_CHECKLIST_SLIDE,
   GOODS_INWARD_SLIDE,
   CONSIGNMENT_STOCK_SLIDE,
   PURCHASE_BILL_SLIDE,
@@ -2927,6 +2931,40 @@ function App() {
             formData={formData}
             userName={loginUserName}
             onPrev={backFromSalesRecordsChild}
+          />
+        )}
+        {currentSlide === DHARRA_SLIDE && (
+          <Slide116Dharra
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={backFromTransaction}
+            onOpenChecklist={(preset) => {
+              setFormData((prev) => ({
+                ...prev,
+                dharraChecklist: preset || null,
+                dharraChecklistReturn: DHARRA_SLIDE,
+              }));
+              setCurrentSlide(DHARRA_CHECKLIST_SLIDE);
+            }}
+          />
+        )}
+        {currentSlide === DHARRA_CHECKLIST_SLIDE && (
+          <Slide117DharraChecklist
+            apiBase={API_BASE}
+            formData={formData}
+            userName={loginUserName}
+            onPrev={() => {
+              if (formData?.dharraChecklistReturn) {
+                setFormData((prev) => {
+                  const { dharraChecklistReturn, ...rest } = prev;
+                  return rest;
+                });
+                setCurrentSlide(DHARRA_SLIDE);
+                return;
+              }
+              backFromTransaction();
+            }}
           />
         )}
         {currentSlide === GOODS_INWARD_SLIDE && (

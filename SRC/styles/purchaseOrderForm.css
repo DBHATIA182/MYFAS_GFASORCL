@@ -320,6 +320,74 @@
   }
 }
 
+@media (max-width: 760px) {
+  .purchase-order-form,
+  .goods-inward-form {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+  .purchase-order-form__toolbar,
+  .goods-inward-form .purchase-order-form__toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-height: none;
+    gap: 0.35rem;
+  }
+  .purchase-order-form__toolbar .btn,
+  .goods-inward-form .purchase-order-form__toolbar .btn {
+    flex: 0 0 auto;
+    min-height: 36px;
+  }
+  .purchase-order-form__header {
+    grid-template-columns: 1fr 1fr;
+  }
+  .purchase-order-form .form-input,
+  .goods-inward-form .form-input,
+  .goods-inward-form__input {
+    min-height: 40px;
+    font-size: 16px;
+  }
+  .purchase-order-form__grid,
+  .goods-inward-form__grid {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+.app--mobile .purchase-order-form,
+.app--mobile .goods-inward-form {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+.app--mobile .purchase-order-form__toolbar,
+.app--mobile .goods-inward-form .purchase-order-form__toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-height: none;
+  gap: 0.35rem;
+}
+.app--mobile .purchase-order-form__toolbar .btn,
+.app--mobile .goods-inward-form .purchase-order-form__toolbar .btn {
+  flex: 0 0 auto;
+  min-height: 36px;
+}
+.app--mobile .purchase-order-form__header {
+  grid-template-columns: 1fr 1fr;
+}
+.app--mobile .purchase-order-form .form-input,
+.app--mobile .goods-inward-form .form-input,
+.app--mobile .goods-inward-form__input {
+  min-height: 40px;
+  font-size: 16px;
+}
+.app--mobile .purchase-order-form__grid,
+.app--mobile .goods-inward-form__grid {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
 .purchase-order-print-modal {
   max-width: min(96vw, 520px);
   width: min(520px, 100%);

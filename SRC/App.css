@@ -10019,7 +10019,7 @@ body.force-desktop-view .app--desktop {
     min-width: 3.25rem;
   }
 
-  .slide-25-purchase-bill .pb-lines-table:not(.pb-lines-table--details):not(.pb-lines-table--fox) {
+  .slide-25-purchase-bill .pb-lines-table:not(.pb-lines-table--details):not(.pb-lines-table--fox):not(.pb-lines-table--grid1):not(.pb-lines-table--grid2):not(.pb-lines-table--grid3):not(.pb-lines-table--full) {
     min-width: 0;
     width: 100%;
     max-width: 100%;

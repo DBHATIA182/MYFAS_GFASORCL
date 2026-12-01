@@ -455,3 +455,22 @@
     max-width: none;
   }
 }
+
+.app--mobile .goods-inward-form__row--doc {
+  grid-template-columns: 1fr 1fr;
+}
+.app--mobile .goods-inward-form__field--vehicle {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+.app--mobile .goods-inward-form__party-row {
+  grid-template-columns: 1fr;
+  gap: 0.35rem;
+}
+.app--mobile .goods-inward-form__party-fields {
+  grid-template-columns: 5rem 2rem 1fr;
+}
+.app--mobile .goods-inward-form__party-fields .goods-inward-form__input--place {
+  grid-column: 1 / -1;
+  max-width: none;
+}

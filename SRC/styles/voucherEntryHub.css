@@ -209,20 +209,20 @@
 }
 
 /* Sale, sale return, export sale, export return, job work, and sale others share this hub. */
-.voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact {
+:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact {
   margin-bottom: 8px;
 }
 
-.voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact .session-info-line--with-actions {
+:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact .session-info-line--with-actions {
   margin-bottom: 0;
 }
 
-.voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact .company-info {
+:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact .company-info {
   margin-bottom: 0;
   padding: 0.4rem 0.7rem;
 }
 
-.voucher-entry-hub--sale .voucher-entry-hub__screen-title {
+:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title {
   margin: 0;
   padding: 0;
   border: none;
@@ -303,107 +303,123 @@
 
 /* Phone and the app Mobile view: one company line, then the screen title. */
 @media (max-width: 760px) {
-  .voucher-entry-hub--sale .voucher-entry-hub__shell {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__shell {
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
-  .voucher-entry-hub--sale .voucher-entry-hub__head,
-  .voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head,
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact {
     margin-bottom: 8px;
   }
 
-  .voucher-entry-hub--sale .session-info-line--with-actions {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .session-info-line--with-actions {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
   }
 
-  .voucher-entry-hub--sale .company-info {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .company-info {
     padding: 0.32rem 0.65rem;
     font-size: 0.72rem;
     background: #fff;
     border-radius: 10px;
   }
 
-  .voucher-entry-hub--sale .app-session-line__text {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .app-session-line__text {
     display: block;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .voucher-entry-hub--sale .session-info-line__actions {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .session-info-line__actions {
     width: 100%;
     min-width: 0;
     justify-content: space-between;
     gap: 0.35rem;
   }
 
-  .voucher-entry-hub--sale .voucher-entry-hub__screen-title {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title {
     flex: 1 1 auto;
     overflow: hidden;
     font-size: 1.12rem;
   }
 
-  .voucher-entry-hub--sale .voucher-entry-hub__screen-title > span:first-child {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title > span:first-child {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .voucher-entry-hub--sale .voucher-entry-hub__screen-title-sub {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title-sub {
     display: none;
   }
 }
 
-.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__shell {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__shell {
   padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
 }
 
-.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__head,
-.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__head--purchase-compact {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head,
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact {
   margin-bottom: 8px;
 }
 
-.app--mobile .voucher-entry-hub--sale .session-info-line--with-actions {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .session-info-line--with-actions {
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
 }
 
-.app--mobile .voucher-entry-hub--sale .company-info {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .company-info {
   padding: 0.32rem 0.65rem;
   font-size: 0.72rem;
   background: #fff;
   border-radius: 10px;
 }
 
-.app--mobile .voucher-entry-hub--sale .app-session-line__text {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .app-session-line__text {
   display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.app--mobile .voucher-entry-hub--sale .session-info-line__actions {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .session-info-line__actions {
   width: 100%;
   min-width: 0;
   justify-content: space-between;
   gap: 0.35rem;
 }
 
-.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__screen-title {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title {
   flex: 1 1 auto;
   overflow: hidden;
   font-size: 1.12rem;
 }
 
-.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__screen-title > span:first-child {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title > span:first-child {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.app--mobile .voucher-entry-hub--sale .voucher-entry-hub__screen-title-sub {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title-sub {
   display: none;
+}
+
+@media (max-width: 760px) {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__title {
+    margin: 0 0 6px;
+    padding: 0;
+    border: none;
+    font-size: 1.12rem;
+  }
+}
+
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__title {
+  margin: 0 0 6px;
+  padding: 0;
+  border: none;
+  font-size: 1.12rem;
 }

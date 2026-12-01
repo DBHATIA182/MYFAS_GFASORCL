@@ -419,3 +419,40 @@
     grid-template-columns: 1fr;
   }
 }
+
+@media (max-width: 760px) {
+  .dc-note-form__header-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .dc-note-form__header .form-input,
+  .dc-note-form__footer .form-input {
+    min-height: 40px;
+    height: auto;
+    font-size: 16px;
+  }
+  .dc-note-form__grid {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+
+.app--mobile .dc-note-form__footer,
+.app--mobile .dc-einv-modal__context,
+.app--mobile .dc-einv-modal__grid {
+  grid-template-columns: 1fr;
+}
+.app--mobile .dc-note-form__header-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.app--mobile .dc-note-form__header .form-input,
+.app--mobile .dc-note-form__footer .form-input {
+  min-height: 40px;
+  height: auto;
+  font-size: 16px;
+}
+.app--mobile .dc-note-form__grid {
+  max-width: 100%;
+  overflow-x: auto;
+}

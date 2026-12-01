@@ -1692,9 +1692,12 @@ export default function PurchaseBillEntryForm({
 
         {status ? <p className="voucher-entry-form__status">{status}</p> : null}
 
-        <p className="pb-expenses-footer__summary pb-summary-strip">
-          Qty {fmtWgt(totals.qnty)} · Wgt {fmtWgt(totals.weight)} · Amount {fmtAmt(totals.amount)} · Bill{' '}
-          {fmtAmt(totals.mbamt)} · Net {fmtAmt(totals.net_payable)}
+        <p className="pb-expenses-footer__summary pb-summary-strip pb-summary-chips">
+          <span><b>Qty</b> {fmtWgt(totals.qnty)}</span>
+          <span><b>Wgt</b> {fmtWgt(totals.weight)}</span>
+          <span><b>Amount</b> {fmtAmt(totals.amount)}</span>
+          <span><b>Bill</b> {fmtAmt(totals.mbamt)}</span>
+          <span><b>Net</b> {fmtAmt(totals.net_payable)}</span>
         </p>
 
         <div className="purchase-bill-form__tabs-body">

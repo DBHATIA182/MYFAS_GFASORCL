@@ -59,7 +59,7 @@ export default function Slide92TransactionPlaceholder({
       <div className="master-placeholder-screen__card">
         <p className="master-placeholder-screen__badge">Web version — coming next</p>
         <p className="master-placeholder-screen__lead">
-          This screen is listed in <strong>Transaction</strong> and mapped from VFP menu{' '}
+          This screen is listed in <strong>{category === 'Production Records' ? 'Production Records' : 'the module menu'}</strong> and mapped from VFP menu{' '}
           <code>{GFASORCL_VFP_PATHS.menuMpr}</code> popup <code>transactio</code>.
           {category ? (
             <>
@@ -119,8 +119,7 @@ export default function Slide92TransactionPlaceholder({
 
         <p className="master-placeholder-screen__hint">
           Cash, bank, journal, purchase, and sale screens are under <strong>Vouchers</strong>, <strong>Purchase</strong>, and{' '}
-          <strong>Sales</strong> in the main menu. This Transaction section keeps production, bikri, TDS, bank
-          reconciliation, freight, and related VFP forms.
+          <strong>Sales</strong>. Dharra entry and Dharra List are under <strong>Production Records</strong>.
         </p>
       </div>
 

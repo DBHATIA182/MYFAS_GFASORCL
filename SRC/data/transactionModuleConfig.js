@@ -28,12 +28,15 @@ export const SALES_RECORDS_HUB_SLIDE = 112;
 export const SALE_BILL_SLIDE = 113;
 export const JOB_WORK_SALE_SLIDE = 114;
 export const SALE_OTHER_ITEM_SLIDE = 115;
+export const DHARRA_SLIDE = 116;
+export const DHARRA_CHECKLIST_SLIDE = 117;
 
 /** Live voucher entry hubs (Add/Edit/Delete + related actions). */
 export { CASH_VOUCHER_ENTRY_SLIDE, BANK_VOUCHER_ENTRY_SLIDE, JOURNAL_VOUCHER_ENTRY_SLIDE };
 
 /** reportMenuConfig module id — restore this section when leaving a transaction screen. */
 export const TRANSACTION_MENU_MODULE_ID = 'transaction-module';
+export const PRODUCTION_MENU_MODULE_ID = 'production-module';
 
 export const VOUCHER_MENU_MODULE_ID = 'voucher-module';
 export const PURCHASE_MENU_MODULE_ID = 'purchase-module';
@@ -1307,16 +1310,20 @@ export const TRANSACTION_MODULE_ITEMS = [
     vfpCommand: "DO FORM dharra WITH 'D',G_BLNKDT,0,''",
     vfpFiles: ['forms/dharra.scx'],
     vfpNote: 'CTRL+F9',
+    implemented: true,
+    slide: DHARRA_SLIDE,
   },
   {
     id: 'dharra-list',
     category: 'production-records',
-    title: 'Dharra Records — List',
-    shortTitle: 'Dharra List',
-    description: 'Dharra records list',
+    title: 'Dharra Checklist',
+    shortTitle: 'Dharra Checklist',
+    description: 'Dharra checklist by date, voucher, item, godown, and cost',
     vfpCommand: 'DO FORM dharrachk',
     vfpFiles: ['forms/dharrachk.scx'],
     vfpNote: 'CTRL+F11',
+    implemented: true,
+    slide: DHARRA_CHECKLIST_SLIDE,
   },
   {
     id: 'cold-store-issue',
@@ -1683,6 +1690,7 @@ export function menuModuleIdForTransactionItem(item) {
   if (VOUCHER_MENU_CATEGORIES.has(item.category)) return VOUCHER_MENU_MODULE_ID;
   if (item.category === 'purchase-records') return PURCHASE_MENU_MODULE_ID;
   if (item.category === 'sale-records') return SALES_MENU_MODULE_ID;
+  if (item.category === 'production-records') return PRODUCTION_MENU_MODULE_ID;
   return TRANSACTION_MENU_MODULE_ID;
 }
 
@@ -1711,6 +1719,11 @@ export function resolveTransactionSlideNo(reportType) {
   if (!item) return null;
   if (item.implemented && item.slide) return item.slide;
   return TRANSACTION_PLACEHOLDER_SLIDE;
+}
+
+/** Production Records menu — Dharra entry and Dharra list only. */
+export function productionMenuItemsForReportConfig() {
+  return ['dharra-entry', 'dharra-list'].map((id) => findTransactionModuleItem(id)).filter(Boolean).map(transactionItemToMenuTile);
 }
 
 /** Menu tiles — production, bikri, TDS, bank recon, freight, RC, indent only. */

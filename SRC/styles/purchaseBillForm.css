@@ -1332,6 +1332,363 @@
   font-size: 0.72rem;
   white-space: nowrap;
 }
+
+/* Phone and Mobile view. Purchase bill, bardana, and debit note share this form. */
+.pb-summary-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.85rem;
+}
+
+.pb-summary-chips span {
+  white-space: nowrap;
+}
+
+.pb-summary-chips b {
+  font-weight: 700;
+  margin-right: 0.2rem;
+}
+
+@media (max-width: 760px) {
+  .slide-25-purchase-bill,
+  .purchase-bill-form.voucher-entry-form {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    padding: 10px;
+    border-radius: 14px;
+  }
+
+  .purchase-bill-form .purchase-bill-form__toolbar-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.4rem;
+  }
+
+  .purchase-bill-form .pb-entry-toolbar--single {
+    width: 100%;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-height: none !important;
+    min-height: 36px;
+    gap: 0.35rem;
+    padding-bottom: 2px;
+  }
+
+  .purchase-bill-form .pb-entry-toolbar--single .gfas-toolbar-btn {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 0.7rem !important;
+    font-size: 0.78rem !important;
+    border-radius: 8px !important;
+  }
+
+  .purchase-bill-form .purchase-bill-form__perms {
+    justify-content: flex-end;
+  }
+
+  .purchase-bill-form .pb-mock-header {
+    padding: 0.55rem;
+  }
+
+  .purchase-bill-form .pb-mock-header__row--r1,
+  .purchase-bill-form .pb-mock-header__row--r2,
+  .purchase-bill-form .pb-mock-header__row--r3 {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.55rem 0.65rem;
+  }
+
+  .purchase-bill-form .pb-mock-inp,
+  .purchase-bill-form .pb-mock-cell__val,
+  .purchase-bill-form .voucher-dmy-date input {
+    min-height: 40px;
+    height: auto;
+    font-size: 16px;
+  }
+
+  .purchase-bill-form .pb-help-btn {
+    flex: 0 0 40px;
+    width: 40px;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .purchase-bill-form .pb-hdr-summary {
+    max-width: none;
+    margin-left: 0;
+  }
+
+  .purchase-bill-form .pb-hdr-summary__row--qty {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .purchase-bill-form .pb-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+
+  .purchase-bill-form .pb-lines-wrap,
+  .purchase-bill-form .pb-tab-panel {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .slide-25-purchase-bill table.pb-lines-table.pb-lines-table--grid1,
+  .slide-25-purchase-bill table.pb-lines-table.pb-lines-table--grid2,
+  .slide-25-purchase-bill table.pb-lines-table.pb-lines-table--grid3,
+  .slide-25-purchase-bill table.pb-lines-table.pb-lines-table--full {
+    width: max-content;
+    max-width: none;
+    min-width: 145rem;
+    table-layout: auto;
+  }
+
+  .slide-25-purchase-bill .pb-lines-table--grid1 thead th,
+  .slide-25-purchase-bill .pb-lines-table--grid1 tbody td,
+  .slide-25-purchase-bill .pb-lines-table--grid2 thead th,
+  .slide-25-purchase-bill .pb-lines-table--grid2 tbody td,
+  .slide-25-purchase-bill .pb-lines-table--grid3 thead th,
+  .slide-25-purchase-bill .pb-lines-table--grid3 tbody td {
+    min-width: 6.25rem;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+
+  .slide-25-purchase-bill .pb-lines-table td.pb-col-sno {
+    min-width: 2.5rem;
+    width: 2.5rem;
+  }
+
+  .slide-25-purchase-bill .pb-lines-table td.pb-col-name {
+    min-width: 11rem;
+    max-width: 16rem;
+  }
+
+  .slide-25-purchase-bill .pb-lines-table .pb-grid-cell-wrap {
+    display: flex;
+    width: auto;
+    min-width: 8.75rem;
+  }
+
+  .slide-25-purchase-bill .pb-lines-table .pb-grid-cell-wrap .form-input {
+    min-width: 5.5rem;
+    width: 6.5rem;
+  }
+
+  .slide-25-purchase-bill .pb-lines-table .pb-help-btn {
+    width: 36px;
+    min-width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .purchase-bill-form .pb-bill-exp-grid,
+  .purchase-bill-form .pb-bill-exp-bottom {
+    grid-template-columns: 1fr;
+  }
+
+  .purchase-bill-form .pb-summary-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.4rem;
+    padding: 0.45rem;
+  }
+
+  .purchase-bill-form .pb-summary-chips span {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    min-width: 0;
+    padding: 0.35rem 0.45rem;
+    background: #fff;
+    border: 1px solid #dbeafe;
+    border-radius: 8px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .purchase-bill-form .pb-summary-chips b {
+    margin: 0;
+    font-size: 0.62rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+  }
+}
+
+.app--mobile .slide-25-purchase-bill,
+.app--mobile .purchase-bill-form.voucher-entry-form {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+  padding: 10px;
+  border-radius: 14px;
+}
+
+.app--mobile .purchase-bill-form .purchase-bill-form__toolbar-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.4rem;
+}
+
+.app--mobile .purchase-bill-form .pb-entry-toolbar--single {
+  width: 100%;
+  flex-wrap: nowrap !important;
+  overflow-x: auto;
+  overflow-y: hidden;
+  max-height: none !important;
+  min-height: 36px;
+  gap: 0.35rem;
+  padding-bottom: 2px;
+}
+
+.app--mobile .purchase-bill-form .pb-entry-toolbar--single .gfas-toolbar-btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 0.7rem !important;
+  font-size: 0.78rem !important;
+  border-radius: 8px !important;
+}
+
+.app--mobile .purchase-bill-form .purchase-bill-form__perms {
+  justify-content: flex-end;
+}
+
+.app--mobile .purchase-bill-form .pb-mock-header {
+  padding: 0.55rem;
+}
+
+.app--mobile .purchase-bill-form .pb-mock-header__row--r1,
+.app--mobile .purchase-bill-form .pb-mock-header__row--r2,
+.app--mobile .purchase-bill-form .pb-mock-header__row--r3 {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55rem 0.65rem;
+}
+
+.app--mobile .purchase-bill-form .pb-mock-inp,
+.app--mobile .purchase-bill-form .pb-mock-cell__val,
+.app--mobile .purchase-bill-form .voucher-dmy-date input {
+  min-height: 40px;
+  height: auto;
+  font-size: 16px;
+}
+
+.app--mobile .purchase-bill-form .pb-help-btn {
+  flex: 0 0 40px;
+  width: 40px;
+  min-width: 40px;
+  min-height: 40px;
+}
+
+.app--mobile .purchase-bill-form .pb-hdr-summary {
+  max-width: none;
+  margin-left: 0;
+}
+
+.app--mobile .purchase-bill-form .pb-hdr-summary__row--qty {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.app--mobile .purchase-bill-form .pb-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.app--mobile .purchase-bill-form .pb-lines-wrap,
+.app--mobile .purchase-bill-form .pb-tab-panel {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.app--mobile .slide-25-purchase-bill table.pb-lines-table.pb-lines-table--grid1,
+.app--mobile .slide-25-purchase-bill table.pb-lines-table.pb-lines-table--grid2,
+.app--mobile .slide-25-purchase-bill table.pb-lines-table.pb-lines-table--grid3,
+.app--mobile .slide-25-purchase-bill table.pb-lines-table.pb-lines-table--full {
+  width: max-content;
+  max-width: none;
+  min-width: 145rem;
+  table-layout: auto;
+}
+
+.app--mobile .slide-25-purchase-bill .pb-lines-table--grid1 thead th,
+.app--mobile .slide-25-purchase-bill .pb-lines-table--grid1 tbody td,
+.app--mobile .slide-25-purchase-bill .pb-lines-table--grid2 thead th,
+.app--mobile .slide-25-purchase-bill .pb-lines-table--grid2 tbody td,
+.app--mobile .slide-25-purchase-bill .pb-lines-table--grid3 thead th,
+.app--mobile .slide-25-purchase-bill .pb-lines-table--grid3 tbody td {
+  min-width: 6.25rem;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.app--mobile .slide-25-purchase-bill .pb-lines-table td.pb-col-sno {
+  min-width: 2.5rem;
+  width: 2.5rem;
+}
+
+.app--mobile .slide-25-purchase-bill .pb-lines-table td.pb-col-name {
+  min-width: 11rem;
+  max-width: 16rem;
+}
+
+.app--mobile .slide-25-purchase-bill .pb-lines-table .pb-grid-cell-wrap {
+  display: flex;
+  width: auto;
+  min-width: 8.75rem;
+}
+
+.app--mobile .slide-25-purchase-bill .pb-lines-table .pb-grid-cell-wrap .form-input {
+  min-width: 5.5rem;
+  width: 6.5rem;
+}
+
+.app--mobile .slide-25-purchase-bill .pb-lines-table .pb-help-btn {
+  width: 36px;
+  min-width: 36px;
+  height: 36px;
+  min-height: 36px;
+}
+
+.app--mobile .purchase-bill-form .pb-bill-exp-grid,
+.app--mobile .purchase-bill-form .pb-bill-exp-bottom {
+  grid-template-columns: 1fr;
+}
+
+.app--mobile .purchase-bill-form .pb-summary-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0.45rem;
+}
+
+.app--mobile .purchase-bill-form .pb-summary-chips span {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  padding: 0.35rem 0.45rem;
+  background: #fff;
+  border: 1px solid #dbeafe;
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.app--mobile .purchase-bill-form .pb-summary-chips b {
+  margin: 0;
+  font-size: 0.62rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #64748b;
+}
 .pb-dn-bill-help__body .voucher-help-modal__table th.num,
 .pb-dn-bill-help__body .voucher-help-modal__table td.num {
   text-align: right;

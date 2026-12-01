@@ -29,8 +29,10 @@ export const REPORT_HELP = {
         '5 Purchase — Purchase list',
         '6 Voucher — Voucher list',
         '7 Master — Schedules, accounts, items, users, godown & more',
-        '8 Utilities — Change year/company/user, transfers, installation (from VFP UTILITIES menu)',
-        '9 Income Tax Reports — Party, item, monthly, cash movement & bill-wise payments (VFP incometaxr menu)',
+        '8 Production Records — Dharra and Dharra List',
+        '9 Income Tax Reports — Party, item, monthly, cash movement & bill-wise payments',
+        '10 Other Reports — Labour, brokerage, chant, ledgers and outstanding',
+        '11 Utilities — Change year/company/user, transfers, installation (last on the menu)',
       ]),
     ],
   },
@@ -670,6 +672,45 @@ export const REPORT_HELP = {
     title: 'Bank Reconciliation',
     summary: 'Bank reconciliation statement (VFP rptbanbk with B).',
     sections: [section('Filters', ['Bank A/c', 'From date', 'To date']), section('Data', ['Uses BANKSTMT cleared and uncleared entries.'])],
+  },
+
+  'production-module': {
+    title: 'Production Records',
+    summary: 'Dharra entry and the dharra checklist.',
+    sections: [
+      section('Screens', [
+        'Dharra Records — issue and received lines, saved in PRODUCT with type D.',
+        'Dharra Checklist — date, voucher, item, godown, and cost filters, with voucher totals and a grand total.',
+      ]),
+    ],
+  },
+
+  'dharra-list': {
+    title: 'Dharra Checklist',
+    summary: 'Dharra records checklist (VFP DO FORM dharrachk). One total for each date and voucher number, then a grand total.',
+    sections: [
+      section('How to use', [
+        'Enter starting and ending date. Vr.No. can be left blank for every voucher in that period.',
+        'Specific item, godown, and cost code are optional. ? opens the list.',
+        'Show loads the checklist. Each voucher has a total, and the sheet ends with a grand total.',
+        'Print, PDF, Excel, and WhatsApp use the checklist on screen.',
+      ]),
+    ],
+  },
+
+  'dharra-entry': {
+    title: 'Dharra Records',
+    summary: 'Production dharra entry (VFP DO FORM dharra WITH D). Issue lines use TRN 1–100. Received lines use TRN 101 and above.',
+    sections: [
+      section('How to use', [
+        'New gives the next Vr.No. for the date.',
+        'Enter item, godown, party, qty, weight, and rate on Issue and Received.',
+        'F1 or ? opens item, account, godown, and cost help.',
+        'Save writes PRODUCT, LOTSTOCK, and the labour / stitch / freight ledger.',
+        'Edit needs a modification reason. Delete asks for a reason.',
+        'List opens saved dharra vouchers. Click a row to load it.',
+      ]),
+    ],
   },
 
   'transaction-module': {

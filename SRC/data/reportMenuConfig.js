@@ -5,7 +5,7 @@ import { utilitiesMenuItemsForReportConfig } from './utilitiesModuleConfig';
 import { incomeTaxMenuItemsForReportConfig } from './incomeTaxModuleConfig';
 import { otherReportsMenuItemsForReportConfig } from './otherReportsModuleConfig';
 import {
-  transactionMenuItemsForReportConfig,
+  productionMenuItemsForReportConfig,
   voucherTransactionMenuItemsForReportConfig,
   purchaseTransactionMenuItemsForReportConfig,
   salesRootMenuItemsForReportConfig,
@@ -155,16 +155,16 @@ export const REPORT_MENU = [
     ],
   },
   {
-    id: 'transaction-module',
+    id: 'production-module',
     index: 8,
-    sidebarLabel: 'Transaction',
-    sidebarIcon: '💳',
-    title: 'Transaction',
-    subtitle: 'Production, bikri, TDS, bank recon & freight (VFP transactio menu)',
+    sidebarLabel: 'Production',
+    sidebarIcon: '🏭',
+    title: 'Production Records',
+    subtitle: 'Dharra entry and dharra checklist',
     tileColor: '#c2410c',
     itemsSectionTitle: 'Screens',
     entry: true,
-    items: transactionMenuItemsForReportConfig(),
+    items: productionMenuItemsForReportConfig(),
   },
   {
     id: 'master-module',
@@ -178,20 +178,8 @@ export const REPORT_MENU = [
     items: masterMenuItemsForReportConfig(),
   },
   {
-    id: 'utilities-module',
-    index: 10,
-    sidebarLabel: 'Utilities',
-    sidebarIcon: '🔧',
-    title: 'Utilities',
-    subtitle: 'Year, transfers, installation & system tools',
-    tileColor: '#6b7280',
-    itemsSectionTitle: 'Options',
-    entry: true,
-    items: utilitiesMenuItemsForReportConfig(),
-  },
-  {
     id: 'income-tax-reports',
-    index: 11,
+    index: 10,
     sidebarLabel: 'Income Tax',
     sidebarIcon: '📑',
     title: 'Income Tax Reports',
@@ -203,8 +191,8 @@ export const REPORT_MENU = [
   },
   {
     id: 'other-reports',
-    index: 12,
-    sidebarLabel: 'Other',
+    index: 11,
+    sidebarLabel: 'Other Reports',
     sidebarIcon: '📂',
     title: 'Other Reports',
     subtitle: 'Labour, brokerage, chant, ledgers & outstanding (VFP otherreports menu)',
@@ -212,6 +200,18 @@ export const REPORT_MENU = [
     itemsSectionTitle: 'Reports',
     entry: true,
     items: otherReportsMenuItemsForReportConfig(),
+  },
+  {
+    id: 'utilities-module',
+    index: 12,
+    sidebarLabel: 'Utilities',
+    sidebarIcon: '🔧',
+    title: 'Utilities',
+    subtitle: 'Year, transfers, installation & system tools',
+    tileColor: '#6b7280',
+    itemsSectionTitle: 'Options',
+    entry: true,
+    items: utilitiesMenuItemsForReportConfig(),
   },
 ];
 
