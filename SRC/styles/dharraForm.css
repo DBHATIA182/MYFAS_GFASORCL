@@ -153,6 +153,33 @@
   padding: 0.5rem;
 }
 
+.dharra-print-menu-layer {
+  z-index: 12100;
+}
+
+.dharra-print-menu {
+  width: min(36rem, 94vw);
+  padding: 1rem 1.1rem 1.15rem;
+  background: #fff;
+  border-radius: 12px;
+}
+
+.dharra-print-menu h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.dharra-print-menu p {
+  margin: 0.2rem 0 0.75rem;
+  color: #334155;
+}
+
+.dharra-print-menu__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .dharra-msg {
   margin: 0;
   font-size: 0.82rem;

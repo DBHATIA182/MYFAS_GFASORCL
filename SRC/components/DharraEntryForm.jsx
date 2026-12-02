@@ -11,7 +11,7 @@ import { createEnterFocusChain } from '../utils/enterFocusChain';
 import { apiUrl } from '../utils/resolveApiBase';
 import { defaultDocDateInFinYear, resolveSaleEntryFinYear } from '../utils/saleEntryFinYear';
 import { computePackingWeights } from '../utils/saleBillCalc';
-import { printDharraVoucher } from '../utils/dharraVoucherPrint';
+import DharraPrintMenu from './DharraPrintMenu';
 import '../styles/voucherEntryForm.css';
 import '../styles/dharraForm.css';
 
@@ -143,6 +143,7 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
   const [vouchers, setVouchers] = useState([]);
   const [lines, setLines] = useState([]);
   const [picked, setPicked] = useState(null);
+  const [printTarget, setPrintTarget] = useState(null);
   const [items, setItems] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [godowns, setGodowns] = useState([]);
@@ -485,25 +486,62 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
     void loadRecord(picked.r_no, picked.r_date);
   };
 
-  const printPicked = async () => {
+  const editPicked = async () => {
     if (!picked?.r_no) {
-      setErr('Select a dharra from the list, then press Print.');
+      setErr('Select a dharra from the list.');
       return;
     }
+    if (!perms.canEdit) {
+      setErr('You Can Not Edit');
+      return;
+    }
+    setListOpen(false);
+    await loadRecord(picked.r_no, picked.r_date);
+    setMode('edit');
+  };
+
+  const deletePicked = async () => {
+    if (!picked?.r_no) {
+      setErr('Select a dharra from the list.');
+      return;
+    }
+    if (!perms.canDelete) {
+      setErr('You Can Not Delete');
+      return;
+    }
+    const reason = window.prompt('Reason for deletion');
+    if (!reason || !reason.trim()) return;
+    if (!window.confirm(`Delete dharra ${picked.r_no}?`)) return;
     setBusy(true);
     setErr('');
     try {
-      await printDharraVoucher(apiBase, {
-        compCode,
-        compUid,
-        userName,
-        formData,
-        rDate: picked.r_date,
-        rNo: picked.r_no,
-        accounts,
+      await axios.post(
+        apiUrl(apiBase, '/api/dharra/delete'),
+        { ...apiParams, r_date: picked.r_date, r_no: picked.r_no, mod_reason: reason.trim() },
+        reqOpts
+      );
+      setStatus(`Dharra ${picked.r_no} deleted.`);
+      if (String(header.r_no) === String(picked.r_no)) {
+        filledItemRef.current = new Map();
+        bnoPending.current = new Set();
+        setHeader((h) => ({ ...h, r_no: '', mod_reason: '' }));
+        setIssue([blankLine('i')]);
+        setReceived([blankLine('r')]);
+        setMode('view');
+      }
+      setPicked(null);
+      const { data } = await axios.get(apiUrl(apiBase, '/api/dharra/list'), {
+        params: {
+          ...apiParams,
+          from: toOracleDateFromAny(listFrom) || listFrom,
+          to: toOracleDateFromAny(listTo) || listTo,
+        },
+        ...reqOpts,
       });
+      setVouchers(data.vouchers || []);
+      setLines(data.lines || []);
     } catch (e) {
-      setErr(e.response?.data?.error || e.message || 'Print failed.');
+      setErr(e.response?.data?.error || e.message || 'Delete failed.');
     } finally {
       setBusy(false);
     }
@@ -813,6 +851,7 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
         <GfasToolbarBtn label="New" onClick={startNew} disabled={busy || !perms.canAdd} />
         <GfasToolbarBtn label="Edit" onClick={() => (perms.canEdit ? setMode('edit') : setErr('You Can Not Edit'))} disabled={busy || mode !== 'view' || !header.r_no || !perms.canEdit} />
         <GfasToolbarBtn label="Delete" variant="danger" onClick={remove} disabled={busy || mode !== 'view' || !header.r_no || !perms.canDelete} />
+        <GfasToolbarBtn icon="print" label="Print" onClick={() => setPrintTarget({ rDate: header.r_date, rNo: header.r_no })} disabled={busy || mode === 'new' || !header.r_no} />
         <GfasToolbarBtn label="Save" variant="primary" onClick={save} disabled={busy || !editable} />
         <GfasToolbarBtn icon="list" label="List" onClick={runList} disabled={busy} />
         <GfasToolbarBtn icon="voucher" label="Posting" onClick={() => setPostingOpen(true)} disabled={busy || mode === 'new' || !header.r_no} />
@@ -1099,12 +1138,27 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
             {err ? <p className="dharra-msg dharra-msg--err">{err}</p> : null}
             <div className="dharra-list__actions">
               <button type="button" className="btn btn-sm" onClick={openPicked} disabled={busy || !picked}>Open</button>
-              <button type="button" className="btn btn-sm btn-primary" onClick={() => void printPicked()} disabled={busy || !picked}>Print</button>
+              <button type="button" className="btn btn-sm" onClick={() => void editPicked()} disabled={busy || !picked || !perms.canEdit}>Edit</button>
+              <button type="button" className="btn btn-sm" onClick={() => void deletePicked()} disabled={busy || !picked || !perms.canDelete}>Delete</button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => setPrintTarget({ rDate: picked.r_date, rNo: picked.r_no })} disabled={busy || !picked}>Print</button>
               <button type="button" className="btn btn-sm" onClick={() => setListOpen(false)}>Close</button>
             </div>
           </div>
         </div>
       ) : null}
+
+      <DharraPrintMenu
+        open={Boolean(printTarget)}
+        apiBase={apiBase}
+        formData={formData}
+        userName={userName}
+        compCode={compCode}
+        compUid={compUid}
+        accounts={accounts}
+        rDate={printTarget?.rDate}
+        rNo={printTarget?.rNo}
+        onClose={() => setPrintTarget(null)}
+      />
 
       <VoucherGridHelpModal
         open={lotHelp.open}

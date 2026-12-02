@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { toDisplayDate, toOracleDateFromAny } from './dateFormat';
-import { getPdfBlob, printPdfBlob } from './pdfgenerator';
+import { downloadExcelRows } from './excelExport';
+import { generatePDF, getPdfBlob, printPdfBlob, sharePdfWithWhatsApp } from './pdfgenerator';
 import { mapCompdetPrintHeader } from './voucherPrint';
 import { apiUrl } from './resolveApiBase';
 
@@ -94,10 +95,10 @@ async function fetchCompany(apiBase, compCode, compUid) {
   }
 }
 
-export async function printDharraVoucher(apiBase, ctx) {
+async function prepareDharraVoucher(apiBase, ctx) {
   const rNo = num(ctx?.rNo);
   const rDate = toOracleDateFromAny(ctx?.rDate) || String(ctx?.rDate || '').trim();
-  if (!rNo || !rDate) throw new Error('Select a dharra from the list, then press Print.');
+  if (!rNo || !rDate) throw new Error('Select a dharra, then press Print.');
   const { data } = await axios.get(apiUrl(apiBase, '/api/dharra'), {
     params: {
       comp_code: ctx.compCode,
@@ -119,7 +120,67 @@ export async function printDharraVoucher(apiBase, ctx) {
     vrNo: payload.header.r_no,
     period: `Date ${payload.header.r_date || '—'} · No. ${payload.header.r_no || '—'}`,
     preparedBy: ctx.userName || '',
+    compCode: ctx.compCode,
+    comp_code: ctx.compCode,
   };
+  return { payload, metadata };
+}
+
+function excelLine(side, line, pack, bWgt) {
+  return {
+    Side: side,
+    Item: line.item_code || '',
+    'Item Name': line.item_name || '',
+    Lot: line.lot || '',
+    'B.No': line.b_no_disp || '',
+    God: line.god_code || '',
+    Sup: line.sup_code || '',
+    Qty: line.qnty || '',
+    'Pkg / B.Qty': pack || '',
+    'B.Wgt': bWgt || '',
+    Weight: line.weight || '',
+    Rate: line.rate || '',
+    Amount: line.amount || '',
+    Lab: line.lab_amt || '',
+    Cost: line.cost_code || '',
+    Detail: line.detail || '',
+  };
+}
+
+export function downloadDharraVoucherExcel(payload, formData) {
+  const h = payload?.header || {};
+  const rows = [
+    { Side: 'DATE', Item: h.r_date, 'Item Name': 'NO', Lot: h.r_no, 'B.No': 'REF', God: h.ref_no, Sup: 'TRUCK', Qty: h.truck_no },
+    { Side: 'LABOUR', Item: h.labour_code, 'Item Name': h.labour_name, Lot: 'STITCHER', 'B.No': h.sticher_code, God: h.sticher_name },
+    { Side: 'FREIGHT', Item: h.e_labour || '', 'Item Name': 'FGT.DR', Lot: h.l_d_code, 'B.No': h.l_d_name, God: 'CR', Sup: h.l_c_code, Qty: h.l_c_name },
+    { Side: 'DETAIL', 'Item Name': h.remarks },
+  ];
+  for (const line of payload?.issue || []) rows.push(excelLine('ISSUE', line, line.b_qty, line.b_wgt));
+  rows.push(excelLine('ISSUE TOTAL', payload?.issue_totals || {}, '', ''));
+  for (const line of payload?.received || []) rows.push(excelLine('RECEIVED', line, line.packing, ''));
+  rows.push(excelLine('RECEIVED TOTAL', payload?.received_totals || {}, '', ''));
+  const company = formData?.comp_name || formData?.COMP_NAME || 'Dharra';
+  downloadExcelRows(rows, 'Dharra', `${company}_Dharra_${h.r_no || 'doc'}`);
+}
+
+export async function printDharraVoucher(apiBase, ctx) {
+  const { payload, metadata } = await prepareDharraVoucher(apiBase, ctx);
   const { blob } = await getPdfBlob('dharra-voucher', payload, metadata);
   await printPdfBlob(blob);
+}
+
+export async function exportDharraVoucherPdf(apiBase, ctx) {
+  const { payload, metadata } = await prepareDharraVoucher(apiBase, ctx);
+  await generatePDF('dharra-voucher', payload, metadata);
+}
+
+export async function shareDharraVoucherWhatsApp(apiBase, ctx) {
+  const { payload, metadata } = await prepareDharraVoucher(apiBase, ctx);
+  const shareText = `${metadata.companyName}\nDHARRA\n${metadata.period}`;
+  await sharePdfWithWhatsApp('dharra-voucher', payload, metadata, shareText);
+}
+
+export async function exportDharraVoucherExcel(apiBase, ctx) {
+  const { payload } = await prepareDharraVoucher(apiBase, ctx);
+  downloadDharraVoucherExcel(payload, ctx.formData);
 }

@@ -6772,18 +6772,19 @@ function buildDharraVoucherHtml(payload, metadata = {}) {
     <div class="report-doc dh-print">
       <style>
         ${PDF_REPORT_STYLES}
-        .dh-print.report-doc { border: 1px solid #c8c8c8; padding: 8px 10px; }
-        .dh-print__head { text-align: center; margin-bottom: 8px; }
-        .dh-print__company { font-size: 15px; font-weight: 700; text-transform: uppercase; }
-        .dh-print__title { font-size: 14px; font-weight: 700; letter-spacing: 0.08em; }
-        .dh-print__sub { font-size: 9px; color: #333; }
-        .dh-print__meta { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 10px; }
-        .dh-print__meta td { border: 1px solid #ddd; padding: 3px 5px; vertical-align: top; }
-        .dh-print__side { margin: 8px 0 3px; font-size: 11px; }
-        .dh-print .table-report { width: 100%; font-size: 8px; border-collapse: collapse; }
-        .dh-print .table-report th, .dh-print .table-report td { border: 1px solid #bbb; padding: 2px 3px; }
-        .dh-print .table-report thead th { background: #f3f4f6; }
-        .dh-print tfoot td { font-weight: 700; background: #f8fafc; }
+        .dh-print.report-doc { border: 2px solid #0f172a; padding: 8px 10px; color: #0f172a; background: #fff; }
+        .dh-print__head { text-align: center; margin: 0 0 8px; padding: 10px 8px 8px; background: #0f172a; color: #fff; }
+        .dh-print__company { font-size: 20px; font-weight: 800; text-transform: uppercase; color: #fff; letter-spacing: 0.03em; }
+        .dh-print__title { font-size: 16px; font-weight: 800; letter-spacing: 0.16em; color: #fff; margin-top: 4px; }
+        .dh-print__sub { font-size: 11px; color: #e2e8f0; font-weight: 600; }
+        .dh-print__meta { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 12px; color: #0f172a; }
+        .dh-print__meta td { border: 1px solid #0f172a; padding: 4px 6px; vertical-align: top; background: #fff; font-weight: 700; color: #0f172a; }
+        .dh-print__lbl { display: block; font-size: 9px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #1e3a5f; }
+        .dh-print__side { margin: 8px 0 3px; font-size: 13px; font-weight: 800; color: #0f172a; letter-spacing: 0.08em; }
+        .dh-print .table-report { width: 100%; font-size: 10px; border-collapse: collapse; color: #0f172a; }
+        .dh-print .table-report th, .dh-print .table-report td { border: 1px solid #334155; padding: 3px 4px; color: #0f172a; }
+        .dh-print .table-report thead th { background: #0f172a !important; color: #fff !important; font-size: 10px; font-weight: 800; }
+        .dh-print tfoot td { font-weight: 800; background: #e2e8f0 !important; color: #0f172a !important; }
       </style>
       <div class="dh-print__head">
         <div class="dh-print__company">${escHtml(company.companyName || metadata.companyName || 'Company')}</div>
@@ -6793,21 +6794,21 @@ function buildDharraVoucherHtml(payload, metadata = {}) {
       </div>
       <table class="dh-print__meta">
         <tr>
-          <td>Date <strong>${escHtml(h.r_date)}</strong></td>
-          <td>No. <strong>${escHtml(h.r_no)}</strong></td>
-          <td>Ref <strong>${escHtml(h.ref_no)}</strong></td>
-          <td>Truck <strong>${escHtml(h.truck_no)}</strong></td>
+          <td><span class="dh-print__lbl">Date</span>${escHtml(h.r_date)}</td>
+          <td><span class="dh-print__lbl">No.</span>${escHtml(h.r_no)}</td>
+          <td><span class="dh-print__lbl">Ref</span>${escHtml(h.ref_no)}</td>
+          <td><span class="dh-print__lbl">Truck</span>${escHtml(h.truck_no)}</td>
         </tr>
         <tr>
-          <td colspan="2">Labour ${party(h.labour_code, h.labour_name)}</td>
-          <td colspan="2">Stitcher ${party(h.sticher_code, h.sticher_name)}</td>
+          <td colspan="2"><span class="dh-print__lbl">Labour</span>${party(h.labour_code, h.labour_name)}</td>
+          <td colspan="2"><span class="dh-print__lbl">Stitcher</span>${party(h.sticher_code, h.sticher_name)}</td>
         </tr>
         <tr>
-          <td>Freight <strong>${cell(h.e_labour, 2)}</strong></td>
-          <td colspan="2">Fgt.dr ${party(h.l_d_code, h.l_d_name)}</td>
-          <td>Cr ${party(h.l_c_code, h.l_c_name)}</td>
+          <td><span class="dh-print__lbl">Freight</span>${cell(h.e_labour, 2)}</td>
+          <td colspan="2"><span class="dh-print__lbl">Fgt.dr</span>${party(h.l_d_code, h.l_d_name)}</td>
+          <td><span class="dh-print__lbl">Cr</span>${party(h.l_c_code, h.l_c_name)}</td>
         </tr>
-        <tr><td colspan="4">Detail ${escHtml(h.remarks)}</td></tr>
+        <tr><td colspan="4"><span class="dh-print__lbl">Detail</span>${escHtml(h.remarks)}</td></tr>
       </table>
       ${table('ISSUE', payload?.issue, issueTotals, false)}
       ${table('RECEIVED', payload?.received, recTotals, true)}
@@ -6950,7 +6951,16 @@ function getPdfOptions(metadata, reportType) {
               scrollX: 0,
               scrollY: 0,
             }
-        : reportType === 'purchase-order-checklist' || reportType === 'goods-inward-checklist' || reportType === 'consignment-stock-checklist' || reportType === 'dharra-checklist' || reportType === 'dharra-voucher'
+        : reportType === 'dharra-voucher'
+          ? {
+              scale: 2,
+              useCORS: true,
+              logging: false,
+              windowWidth: 1120,
+              scrollX: 0,
+              scrollY: 0,
+            }
+        : reportType === 'purchase-order-checklist' || reportType === 'goods-inward-checklist' || reportType === 'consignment-stock-checklist' || reportType === 'dharra-checklist'
           ? {
               scale: 1,
               useCORS: true,
