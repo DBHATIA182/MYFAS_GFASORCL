@@ -139,6 +139,20 @@
   min-height: 0;
 }
 
+.dharra-list tbody tr {
+  cursor: pointer;
+}
+
+.dharra-list__row--picked td {
+  background: #dbeafe;
+}
+
+.dharra-list__actions {
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.5rem;
+}
+
 .dharra-msg {
   margin: 0;
   font-size: 0.82rem;

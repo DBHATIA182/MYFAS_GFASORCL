@@ -6696,6 +6696,124 @@ function buildDharraChecklistHtml(payload, metadata = {}) {
   `;
 }
 
+function buildDharraVoucherHtml(payload, metadata = {}) {
+  const company = metadata.company || {};
+  const h = payload?.header || {};
+  const issueTotals = payload?.issue_totals || {};
+  const recTotals = payload?.received_totals || {};
+  const cell = (v, digits) => {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n === 0) return '';
+    return formatAmtPdf(n, digits);
+  };
+  const party = (code, name) => escHtml([code, name].filter(Boolean).join('  '));
+  const lineRows = (lines, received) =>
+    (lines || [])
+      .map(
+        (r) => `<tr>
+          <td class="amount">${escHtml(r.item_code || '')}</td>
+          <td>${escHtml(r.item_name)}</td>
+          <td class="amount">${escHtml(r.lot || '')}</td>
+          <td>${escHtml(r.b_no_disp)}</td>
+          <td>${escHtml(r.god_code)}</td>
+          <td>${escHtml(r.sup_code)}</td>
+          <td class="amount">${cell(r.qnty, 3)}</td>
+          <td class="amount">${received ? cell(r.packing, 3) : cell(r.b_qty, 3)}</td>
+          <td class="amount">${received ? '' : cell(r.b_wgt, 3)}</td>
+          <td class="amount">${cell(r.weight, 3)}</td>
+          <td class="amount">${cell(r.rate, 2)}</td>
+          <td class="amount">${cell(r.amount, 2)}</td>
+          <td class="amount">${cell(r.lab_amt, 2)}</td>
+          <td>${escHtml(r.cost_code)}</td>
+          <td>${escHtml(r.detail)}</td>
+        </tr>`
+      )
+      .join('');
+  const table = (title, lines, totals, received) => `
+    <h3 class="dh-print__side">${title}</h3>
+    <table class="table-report">
+      <thead>
+        <tr>
+          <th class="amount">Item</th>
+          <th>Item Name</th>
+          <th class="amount">Lot</th>
+          <th>B.No.</th>
+          <th>God</th>
+          <th>Sup</th>
+          <th class="amount">Qty</th>
+          <th class="amount">${received ? 'Pkg' : 'B.Qty'}</th>
+          <th class="amount">${received ? '' : 'B.Wgt'}</th>
+          <th class="amount">Weight</th>
+          <th class="amount">Rate</th>
+          <th class="amount">Amount</th>
+          <th class="amount">Lab</th>
+          <th>Cost</th>
+          <th>Detail</th>
+        </tr>
+      </thead>
+      <tbody>${lineRows(lines, received) || '<tr><td colspan="15">(No lines)</td></tr>'}</tbody>
+      <tfoot>
+        <tr>
+          <td colspan="6">TOTAL</td>
+          <td class="amount">${formatAmtPdf(totals.qnty, 3)}</td>
+          <td></td>
+          <td></td>
+          <td class="amount">${formatAmtPdf(totals.weight, 3)}</td>
+          <td></td>
+          <td class="amount">${formatAmtPdf(totals.amount, 2)}</td>
+          <td class="amount">${formatAmtPdf(totals.lab_amt, 2)}</td>
+          <td colspan="2"></td>
+        </tr>
+      </tfoot>
+    </table>`;
+  const address = [company.add1, company.add2].filter(Boolean).map(escHtml).join(', ');
+  const gst = company.gst ? `GST ${escHtml(company.gst)}` : '';
+  return `
+    <div class="report-doc dh-print">
+      <style>
+        ${PDF_REPORT_STYLES}
+        .dh-print.report-doc { border: 1px solid #c8c8c8; padding: 8px 10px; }
+        .dh-print__head { text-align: center; margin-bottom: 8px; }
+        .dh-print__company { font-size: 15px; font-weight: 700; text-transform: uppercase; }
+        .dh-print__title { font-size: 14px; font-weight: 700; letter-spacing: 0.08em; }
+        .dh-print__sub { font-size: 9px; color: #333; }
+        .dh-print__meta { width: 100%; border-collapse: collapse; margin-bottom: 8px; font-size: 10px; }
+        .dh-print__meta td { border: 1px solid #ddd; padding: 3px 5px; vertical-align: top; }
+        .dh-print__side { margin: 8px 0 3px; font-size: 11px; }
+        .dh-print .table-report { width: 100%; font-size: 8px; border-collapse: collapse; }
+        .dh-print .table-report th, .dh-print .table-report td { border: 1px solid #bbb; padding: 2px 3px; }
+        .dh-print .table-report thead th { background: #f3f4f6; }
+        .dh-print tfoot td { font-weight: 700; background: #f8fafc; }
+      </style>
+      <div class="dh-print__head">
+        <div class="dh-print__company">${escHtml(company.companyName || metadata.companyName || 'Company')}</div>
+        ${address ? `<div class="dh-print__sub">${address}</div>` : ''}
+        ${gst ? `<div class="dh-print__sub">${gst}</div>` : ''}
+        <div class="dh-print__title">DHARRA</div>
+      </div>
+      <table class="dh-print__meta">
+        <tr>
+          <td>Date <strong>${escHtml(h.r_date)}</strong></td>
+          <td>No. <strong>${escHtml(h.r_no)}</strong></td>
+          <td>Ref <strong>${escHtml(h.ref_no)}</strong></td>
+          <td>Truck <strong>${escHtml(h.truck_no)}</strong></td>
+        </tr>
+        <tr>
+          <td colspan="2">Labour ${party(h.labour_code, h.labour_name)}</td>
+          <td colspan="2">Stitcher ${party(h.sticher_code, h.sticher_name)}</td>
+        </tr>
+        <tr>
+          <td>Freight <strong>${cell(h.e_labour, 2)}</strong></td>
+          <td colspan="2">Fgt.dr ${party(h.l_d_code, h.l_d_name)}</td>
+          <td>Cr ${party(h.l_c_code, h.l_c_name)}</td>
+        </tr>
+        <tr><td colspan="4">Detail ${escHtml(h.remarks)}</td></tr>
+      </table>
+      ${table('ISSUE', payload?.issue, issueTotals, false)}
+      ${table('RECEIVED', payload?.received, recTotals, true)}
+    </div>`;
+}
+
 export function buildReportHtml(reportType, data, metadata) {
   if (reportType === 'voucher-print') return buildVoucherPrintHtml(data, metadata);
   if (reportType === 'purchase-order-print') return buildPurchaseOrderPrintHtml(data, metadata);
@@ -6704,6 +6822,7 @@ export function buildReportHtml(reportType, data, metadata) {
   if (reportType === 'goods-inward-checklist') return buildGoodsInwardChecklistHtml(data, metadata);
   if (reportType === 'consignment-stock-checklist') return buildConsignmentStockChecklistHtml(data, metadata);
   if (reportType === 'dharra-checklist') return buildDharraChecklistHtml(data, metadata);
+  if (reportType === 'dharra-voucher') return buildDharraVoucherHtml(data, metadata);
   if (reportType === 'purchase-order-pending-summary') return buildPurchaseOrderPendingSummaryHtml(data, metadata);
   if (reportType === 'purchase-order-pending-detail') return buildPurchaseOrderPendingDetailHtml(data, metadata);
   if (reportType === 'sales-order-pending-summary') return buildSalesOrderPendingSummaryHtml(data, metadata);
@@ -6779,6 +6898,8 @@ function getPdfOptions(metadata, reportType) {
           ? `${safeFilenamePart(metadata.companyName)}_CstockChecklist_${stamp}.pdf`
         : reportType === 'dharra-checklist'
           ? `${safeFilenamePart(metadata.companyName)}_DharraChecklist_${stamp}.pdf`
+        : reportType === 'dharra-voucher'
+          ? `${safeFilenamePart(metadata.companyName)}_Dharra_${metadata.vrNo || 'doc'}_${stamp}.pdf`
         : reportType === 'purchase-order-pending-summary'
           ? `${safeFilenamePart(metadata.companyName)}_POPendingSum_${stamp}.pdf`
         : reportType === 'purchase-order-pending-detail'
@@ -6829,7 +6950,7 @@ function getPdfOptions(metadata, reportType) {
               scrollX: 0,
               scrollY: 0,
             }
-        : reportType === 'purchase-order-checklist' || reportType === 'goods-inward-checklist' || reportType === 'consignment-stock-checklist' || reportType === 'dharra-checklist'
+        : reportType === 'purchase-order-checklist' || reportType === 'goods-inward-checklist' || reportType === 'consignment-stock-checklist' || reportType === 'dharra-checklist' || reportType === 'dharra-voucher'
           ? {
               scale: 1,
               useCORS: true,
@@ -6961,7 +7082,7 @@ function getPdfOptions(metadata, reportType) {
           reportType === 'gst-state-master' ||
           reportType === 'voucher-print' || reportType === 'purchase-order-print' || reportType === 'goods-inward-print'
           ? 'portrait'
-          : reportType === 'purchase-order-checklist' || reportType === 'goods-inward-checklist' || reportType === 'consignment-stock-checklist' || reportType === 'dharra-checklist'
+          : reportType === 'purchase-order-checklist' || reportType === 'goods-inward-checklist' || reportType === 'consignment-stock-checklist' || reportType === 'dharra-checklist' || reportType === 'dharra-voucher'
             ? 'landscape'
           : reportType === 'loaner-list' || reportType === 'income-tax-report' || reportType === 'other-report' || reportType === 'ledger-report' || reportType === 'voucher-book'
             ? metadata?.pdfLandscape === false

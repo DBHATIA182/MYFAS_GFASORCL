@@ -708,7 +708,7 @@ export const REPORT_HELP = {
         'F1 or ? opens item, account, godown, and cost help.',
         'Save writes PRODUCT, LOTSTOCK, and the labour / stitch / freight ledger.',
         'Edit needs a modification reason. Delete asks for a reason.',
-        'List opens saved dharra vouchers. Click a row to load it.',
+        'List opens saved dharra vouchers. Click a row to select it, Open loads it, and Print prints that voucher.',
       ]),
     ],
   },

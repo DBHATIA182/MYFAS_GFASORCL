@@ -11,6 +11,7 @@ import { createEnterFocusChain } from '../utils/enterFocusChain';
 import { apiUrl } from '../utils/resolveApiBase';
 import { defaultDocDateInFinYear, resolveSaleEntryFinYear } from '../utils/saleEntryFinYear';
 import { computePackingWeights } from '../utils/saleBillCalc';
+import { printDharraVoucher } from '../utils/dharraVoucherPrint';
 import '../styles/voucherEntryForm.css';
 import '../styles/dharraForm.css';
 
@@ -141,6 +142,7 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
   const [listTo, setListTo] = useState(fy.fyMaxYmd || defaultDate);
   const [vouchers, setVouchers] = useState([]);
   const [lines, setLines] = useState([]);
+  const [picked, setPicked] = useState(null);
   const [items, setItems] = useState([]);
   const [accounts, setAccounts] = useState([]);
   const [godowns, setGodowns] = useState([]);
@@ -465,9 +467,43 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
       });
       setVouchers(data.vouchers || []);
       setLines(data.lines || []);
+      setPicked(null);
       setListOpen(true);
     } catch (e) {
       setErr(e.response?.data?.error || e.message || 'List failed.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const openPicked = () => {
+    if (!picked?.r_no) {
+      setErr('Select a dharra from the list.');
+      return;
+    }
+    setListOpen(false);
+    void loadRecord(picked.r_no, picked.r_date);
+  };
+
+  const printPicked = async () => {
+    if (!picked?.r_no) {
+      setErr('Select a dharra from the list, then press Print.');
+      return;
+    }
+    setBusy(true);
+    setErr('');
+    try {
+      await printDharraVoucher(apiBase, {
+        compCode,
+        compUid,
+        userName,
+        formData,
+        rDate: picked.r_date,
+        rNo: picked.r_no,
+        accounts,
+      });
+    } catch (e) {
+      setErr(e.response?.data?.error || e.message || 'Print failed.');
     } finally {
       setBusy(false);
     }
@@ -997,11 +1033,12 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
                     {vouchers.map((v) => (
                       <tr
                         key={`${v.r_date}-${v.r_no}`}
-                        onClick={() => {
+                        className={picked?.r_date === v.r_date && String(picked?.r_no) === String(v.r_no) ? 'dharra-list__row--picked' : ''}
+                        onClick={() => setPicked({ r_date: v.r_date, r_no: v.r_no })}
+                        onDoubleClick={() => {
                           setListOpen(false);
                           void loadRecord(v.r_no, v.r_date);
                         }}
-                        style={{ cursor: 'pointer' }}
                       >
                         <td>{v.r_date_dmy}</td>
                         <td>{v.r_no}</td>
@@ -1034,7 +1071,15 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
                   </thead>
                   <tbody>
                     {lines.map((ln, i) => (
-                      <tr key={`${ln.r_date}-${ln.r_no}-${ln.trn_no}-${i}`}>
+                      <tr
+                        key={`${ln.r_date}-${ln.r_no}-${ln.trn_no}-${i}`}
+                        className={picked?.r_date === ln.r_date && String(picked?.r_no) === String(ln.r_no) ? 'dharra-list__row--picked' : ''}
+                        onClick={() => setPicked({ r_date: ln.r_date, r_no: ln.r_no })}
+                        onDoubleClick={() => {
+                          setListOpen(false);
+                          void loadRecord(ln.r_no, ln.r_date);
+                        }}
+                      >
                         <td>{ln.r_date_dmy}</td>
                         <td>{ln.r_no}</td>
                         <td>{ln.item_code}</td>
@@ -1051,7 +1096,10 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
                 </table>
               )}
             </div>
-            <div style={{ padding: '0.5rem' }}>
+            {err ? <p className="dharra-msg dharra-msg--err">{err}</p> : null}
+            <div className="dharra-list__actions">
+              <button type="button" className="btn btn-sm" onClick={openPicked} disabled={busy || !picked}>Open</button>
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => void printPicked()} disabled={busy || !picked}>Print</button>
               <button type="button" className="btn btn-sm" onClick={() => setListOpen(false)}>Close</button>
             </div>
           </div>
