@@ -35,8 +35,8 @@
 <div class="cover">
   <h1>GRAINFAS (GFASORCL)</h1>
   <p><strong>Client PC deployment guide</strong></p>
-  <p>Scenario: Cloudflare tunnel already created on the server PC</p>
-  <p>Example client key: <code>rbak</code> · Example drive: <code>D:\</code></p>
+  <p>Scenario: Cloudflare tunnel is created before the client PC is installed</p>
+  <p>Client folder: <code>F:\GFASORCL\APPTEST</code> · Git branch: <code>main</code></p>
   <p style="margin-top:1.6em;font-size:9.5pt;color:#666;">
     Public URL: https://rbak.fasaccountingsoftware.in<br/>
     Local web: http://localhost:5173 · Local API: http://localhost:5002
@@ -56,7 +56,7 @@
     <li>Start services (grainfas_start_Services.bat)</li>
     <li>Verify on PC and phone</li>
     <li>Auto-start after reboot (Task Scheduler)</li>
-    <li>First Git clone, then later updates (APPTEST Update)</li>
+    <li>New client installation, then later updates (APPTEST Update)</li>
     <li>Optional: VFP remote invoice upload / WhatsApp PDF</li>
     <li>Troubleshooting</li>
     <li>Quick command cheat-sheet</li>
@@ -66,6 +66,7 @@
 <h1>Client deployment — tunnel already created</h1>
 
 <h2>1. What this guide covers</h2>
+<p>For a new client PC, follow <strong>section 10</strong>. The folder is <code>F:\GFASORCL\APPTEST</code> and the Git branch is <code>main</code>. Create the tunnel before that visit. The first Git command on the client is <code>git config --global --add safe.directory F:/GFASORCL/APPTEST</code>.</p>
 <p>This is the process used when:</p>
 <ul>
   <li>The Cloudflare tunnel (example: <code>rbak</code>) is <strong>already created</strong> on the main/server PC.</li>
@@ -223,57 +224,72 @@ schtasks /Run /TN $task</pre>
 <p>Test after reboot, or run:</p>
 <pre>schtasks /Run /TN "GFAS-rbak-AppStack"</pre>
 
-<h2>10. First Git clone (this PC has no .git)</h2>
-<p>Run this once when <code>update-from-git.ps1</code> says <strong>.git missing</strong>. Stay on <code>F:\GFASORCL\APPTEST</code>. Do not clone to <code>D:\</code> or <code>E:\</code>. The tunnel uses the files in the <code>F:</code> folder.</p>
-<p>Paste the whole block. The first <code>cd</code> leaves the app folder so the rename can succeed. GitHub may ask you to sign in: use a personal access token, not the account password.</p>
-<pre>cd F:\GFASORCL
-Rename-Item -LiteralPath "F:\GFASORCL\APPTEST" -NewName "APPTEST_old"
-git clone -b cursor/dispatch-challan-hub-entry https://github.com/DBHATIA182/MYFAS_GFASORCL.git F:\GFASORCL\APPTEST
-Copy-Item "F:\GFASORCL\APPTEST_old\connection.config.json" "F:\GFASORCL\APPTEST\" -Force
-Copy-Item "F:\GFASORCL\APPTEST_old\config.yml" "F:\GFASORCL\APPTEST\" -Force
-Copy-Item "F:\GFASORCL\APPTEST_old\99a41bff-72ae-47f6-80fe-93d15c7a3a0d.json" "F:\GFASORCL\APPTEST\" -Force
-cd F:\GFASORCL\APPTEST
+<h2>10. New client installation</h2>
+<p>Create the Cloudflare tunnel and its DNS names <strong>before</strong> you install on the client PC. Do not create the tunnel again on the client. The client only runs the connector with the files you bring.</p>
+<p>This PC’s folder is <code>F:\GFASORCL\APPTEST</code>. Git branch is <code>main</code>. GitHub sign-in uses a personal access token, not the account password.</p>
+
+<h3>10A. Before you leave the office</h3>
+<ol>
+  <li>Create the tunnel and the two hostnames (web and API). Write down the tunnel UUID.</li>
+  <li>Prepare these three files. Git does not store them:
+    <ul>
+      <li><code>config.yml</code> — <code>credentials-file</code> must be the full path <code>F:\GFASORCL\APPTEST\&lt;uuid&gt;.json</code>. Web port <strong>5173</strong>. API port <strong>5002</strong>.</li>
+      <li><code>connection.config.json</code> — this client’s name, Oracle user, and API port 5002.</li>
+      <li><code>&lt;uuid&gt;.json</code> — the credential file for the tunnel you just created.</li>
+    </ul>
+  </li>
+  <li>The program the client will download must already be on GitHub branch <strong>main</strong>.</li>
+</ol>
+
+<h3>10B. On the client PC — first install</h3>
+<p>Install Git for Windows, Node.js LTS, and cloudflared first (section 5). Oracle Instant Client must be <code>F:\GFASORCL\oracle_bridge\instantclient_23_0</code>. Then open <strong>Command Prompt</strong> and run the blocks in this order.</p>
+<p><strong>1. Tell Git this folder is safe.</strong> <code>F:</code> does not record ownership. Without this line, every later Git command stops with “dubious ownership”.</p>
+<pre>git config --global --add safe.directory F:/GFASORCL/APPTEST</pre>
+<p><strong>2. Move an old copy out of the way</strong> (skip the rename if APPTEST is not there yet).</p>
+<pre>cd /d F:\GFASORCL
+ren APPTEST APPTEST_old</pre>
+<p><strong>3. Clone branch main.</strong></p>
+<pre>git clone -b main https://github.com/DBHATIA182/MYFAS_GFASORCL.git F:\GFASORCL\APPTEST</pre>
+<p><strong>4. Put the tunnel files into the new folder.</strong> Copy <code>config.yml</code>, <code>connection.config.json</code>, and <code>&lt;uuid&gt;.json</code> from the office (or from <code>APPTEST_old</code>). Do not copy <code>node_modules</code>.</p>
+<pre>copy /Y F:\GFASORCL\APPTEST_old\connection.config.json F:\GFASORCL\APPTEST\
+copy /Y F:\GFASORCL\APPTEST_old\config.yml F:\GFASORCL\APPTEST\
+copy /Y F:\GFASORCL\APPTEST_old\&lt;uuid&gt;.json F:\GFASORCL\APPTEST\</pre>
+<p><strong>5. Install and build.</strong> Use <code>npm.cmd</code>. PowerShell blocks <code>npm</code>.</p>
+<pre>cd /d F:\GFASORCL\APPTEST
 npm.cmd ci
-npm.cmd run build
-.\grainfas_start_Services.bat</pre>
-<div class="note">
-  Use <code>npm.cmd</code>, not <code>npm</code>. On these PCs PowerShell blocks <code>npm.ps1</code> (“running scripts is disabled”).
-  <code>config.yml</code> must keep <code>credentials-file: F:\GFASORCL\APPTEST\99a41bff-72ae-47f6-80fe-93d15c7a3a0d.json</code> (full drive path).
-</div>
+npm.cmd run build</pre>
+<p><strong>6. Start API, production web, and the tunnel.</strong></p>
+<pre>cd /d F:\GFASORCL\APPTEST
+grainfas_start_Services.bat</pre>
+<p>Progress is in <code>F:\GFASORCL\APPTEST\logs\grainfas-stack.log</code>. Check <code>http://127.0.0.1:5002/api/health</code> and <code>http://127.0.0.1:5173</code>, then the public hostname.</p>
 <div class="warn">
-  If <code>git clone</code> fails, put the old folder back and start the site again:
-  <code>Rename-Item F:\GFASORCL\APPTEST_old APPTEST</code> then <code>.\grainfas_start_Services.bat</code>.
+  If <code>git clone</code> fails, put the old folder back and start the previous copy:
+  <code>cd /d F:\GFASORCL</code> then <code>ren APPTEST_old APPTEST</code> then <code>grainfas_start_Services.bat</code>.
 </div>
 
-<h2>10A. Later Git updates</h2>
-<p>After the folder is a clone, do not rename it again. On the client PC, run <strong>Update-APPTEST-From-Desktop.cmd</strong>. Do not make a new updater, and do not double-click <code>update-from-git.ps1</code>.</p>
-<p>That <code>.cmd</code> file is the full update. It stops this app’s services, runs <code>update-from-git.ps1</code>, rebuilds, then starts the stack with <code>grainfas_start_Services.bat</code> (API, production web, and tunnel). It does not open the old <code>start-apptest-services.ps1</code> windows. The PowerShell update script is only the middle step. Running it alone often looks like a failure because Windows blocks <code>.ps1</code> files, and it does not start the app afterwards.</p>
-<ol>
-  <li>Leave <code>Update-APPTEST-From-Desktop.cmd</code> inside that PC’s APPTEST folder (<code>F:\GFASORCL\APPTEST</code> or <code>E:\GFASORCL\APPTEST</code>). The file updates the folder it sits in.</li>
-  <li>If the desktop shortcut is missing, create it once from that folder:
-<pre>cd F:\GFASORCL\APPTEST
+<h3>10C. Later updates on the client</h3>
+<p>Do not rename the folder again. Do not double-click <code>update-from-git.ps1</code>. The update file is <code>Update-APPTEST-From-Desktop.cmd</code>. It stops this app, pulls <strong>main</strong>, rebuilds, and starts the stack with <code>grainfas_start_Services.bat</code>.</p>
+<p>Create the desktop shortcut once:</p>
+<pre>cd /d F:\GFASORCL\APPTEST
 powershell -ExecutionPolicy Bypass -File .\create-desktop-update-shortcut.ps1</pre>
-  </li>
-  <li>Double-click the desktop shortcut <strong>APPTEST Update</strong>. That is the same as double-clicking the <code>.cmd</code> inside APPTEST.</li>
-  <li>If it fails, open <code>logs\desktop-update.log</code> in that same APPTEST folder.</li>
-</ol>
-<div class="warn">
-  <strong>Do not</strong> use the old handwritten “git update on client” steps. Those stop every <code>node.exe</code> and every <code>cloudflared</code> on the PC, including other clients’ tunnels.
-</div>
+<p>Every later update: double-click <strong>APPTEST Update</strong> on the Desktop, or run:</p>
+<pre>cd /d F:\GFASORCL\APPTEST
+Update-APPTEST-From-Desktop.cmd</pre>
+<p>If it fails, open <code>F:\GFASORCL\APPTEST\logs\desktop-update.log</code>. When the log says “dubious ownership”, run the safe-folder command again and then run <strong>APPTEST Update</strong> again:</p>
+<pre>git config --global --add safe.directory F:/GFASORCL/APPTEST</pre>
 <div class="note">
-  Two things make this fail on most client PCs:
-  <ul>
-    <li>The folder is not a Git clone. If <code>.git</code> is missing, the update stops immediately. Do section 10 once: rename the old folder, clone into APPTEST, then copy back only <code>connection.config.json</code>, <code>config.yml</code>, and the tunnel credential file. Do not copy <code>node_modules</code>.</li>
-    <li><code>Update-APPTEST-From-Desktop.cmd</code> always takes branch <strong>main</strong>. Work that is only on another branch does not reach the client until it is on <strong>main</strong> at GitHub.</li>
-  </ul>
-  The update keeps Git-ignored client files: <code>connection.config.json</code>, <code>config.yml</code>, and the tunnel JSON. Confirm those three are still present after the update.
+  The updater only takes <strong>main</strong>. A change reaches this PC after it is on <strong>main</strong> at GitHub. The update keeps <code>connection.config.json</code>, <code>config.yml</code>, and the tunnel JSON. Confirm those three files are still in the folder after the update.
 </div>
-<p>Only when this client must stay on the feature branch (not <code>main</code>), run this instead of the <code>.cmd</code>:</p>
-<pre>cd F:\GFASORCL\APPTEST
-powershell -ExecutionPolicy Bypass -File .\update-from-git.ps1 -Branch cursor/dispatch-challan-hub-entry
-.\grainfas_start_Services.bat</pre>
-<p>Optional scheduled Git update (if file exists): right-click <code>setup-gfasorcl-git-update.cmd</code> → Run as administrator.<br/>
-Task name: <code>git_dal_update</code>. That task also pulls <strong>main</strong>.</p>
+<p>Hand update, only when the <code>.cmd</code> cannot be used. Run the safe-folder line first, then these Git commands, then build and start:</p>
+<pre>cd /d F:\GFASORCL\APPTEST
+git config --global --add safe.directory F:/GFASORCL/APPTEST
+git fetch origin
+git checkout main
+git reset --hard origin/main
+npm.cmd ci
+npm.cmd run build
+grainfas_start_Services.bat</pre>
+<p>Optional nightly update: right-click <code>setup-gfasorcl-git-update.cmd</code> → Run as administrator. Task name <code>git_dal_update</code>. That task also pulls <strong>main</strong>.</p>
 
 <h2>11. Optional: VFP remote invoice upload / WhatsApp PDF</h2>
 <p>Remote FoxPro PCs cannot use <code>E:\</code> or UNC shares. They upload PDF over HTTP:</p>
@@ -323,7 +339,7 @@ Task name: <code>git_dal_update</code>. That task also pulls <strong>main</stron
   </tr>
   <tr>
     <td>Git update failed, or <code>.git</code> missing</td>
-    <td>Run <strong>APPTEST Update</strong> (section 10A), then read <code>logs\desktop-update.log</code>. If the log says <code>.git</code> missing, do the one-time clone in section 10. Do not double-click <code>update-from-git.ps1</code>.</td>
+    <td>Read <code>F:\GFASORCL\APPTEST\logs\desktop-update.log</code>. If it says dubious ownership, run <code>git config --global --add safe.directory F:/GFASORCL/APPTEST</code> and then <strong>APPTEST Update</strong> again. If <code>.git</code> is missing, do section 10B. Do not double-click <code>update-from-git.ps1</code>.</td>
   </tr>
   <tr>
     <td>Update finished but new screens are missing</td>
@@ -332,35 +348,35 @@ Task name: <code>git_dal_update</code>. That task also pulls <strong>main</stron
 </table>
 
 <h2>13. Quick command cheat-sheet</h2>
-<pre>cd D:\GFASORCL\APPTEST
+<pre>REM Once on this PC, before clone or update
+git config --global --add safe.directory F:/GFASORCL/APPTEST
 
-REM Install Node + cloudflared + npm build
-powershell -ExecutionPolicy Bypass -File .\setup-client.ps1 -ClientKey "rbak" -OfflinePackageRoot "D:\mobile application software"
+REM First install
+cd /d F:\GFASORCL
+ren APPTEST APPTEST_old
+git clone -b main https://github.com/DBHATIA182/MYFAS_GFASORCL.git F:\GFASORCL\APPTEST
+copy /Y F:\GFASORCL\APPTEST_old\connection.config.json F:\GFASORCL\APPTEST\
+copy /Y F:\GFASORCL\APPTEST_old\config.yml F:\GFASORCL\APPTEST\
+copy /Y F:\GFASORCL\APPTEST_old\&lt;uuid&gt;.json F:\GFASORCL\APPTEST\
+cd /d F:\GFASORCL\APPTEST
+npm.cmd ci
+npm.cmd run build
+grainfas_start_Services.bat
 
-REM Start stack
-.\grainfas_start_Services.bat
+REM Later updates — Desktop shortcut "APPTEST Update"
+cd /d F:\GFASORCL\APPTEST
+Update-APPTEST-From-Desktop.cmd
+REM Log: F:\GFASORCL\APPTEST\logs\desktop-update.log
 
-REM First clone when .git is missing (once). Then npm.cmd ci, npm.cmd run build, grainfas_start_Services.bat
-cd F:\GFASORCL
-Rename-Item -LiteralPath "F:\GFASORCL\APPTEST" -NewName "APPTEST_old"
-git clone -b cursor/dispatch-challan-hub-entry https://github.com/DBHATIA182/MYFAS_GFASORCL.git F:\GFASORCL\APPTEST
-Copy-Item "F:\GFASORCL\APPTEST_old\connection.config.json" "F:\GFASORCL\APPTEST\" -Force
-Copy-Item "F:\GFASORCL\APPTEST_old\config.yml" "F:\GFASORCL\APPTEST\" -Force
-Copy-Item "F:\GFASORCL\APPTEST_old\99a41bff-72ae-47f6-80fe-93d15c7a3a0d.json" "F:\GFASORCL\APPTEST\" -Force
-
-REM Later updates — double-click desktop shortcut "APPTEST Update"
-REM (Update-APPTEST-From-Desktop.cmd inside APPTEST). Pulls branch main.
-REM Log: logs\desktop-update.log
-REM Create the shortcut once:
-cd F:\GFASORCL\APPTEST
-powershell -ExecutionPolicy Bypass -File .\create-desktop-update-shortcut.ps1
-
-REM Only if this client must stay on the feature branch (not main):
-powershell -ExecutionPolicy Bypass -File .\update-from-git.ps1 -Branch cursor/dispatch-challan-hub-entry
-.\grainfas_start_Services.bat
-
-REM Test autostart task
-schtasks /Run /TN "GFAS-rbak-AppStack"
+REM Hand update if the .cmd cannot be used
+cd /d F:\GFASORCL\APPTEST
+git config --global --add safe.directory F:/GFASORCL/APPTEST
+git fetch origin
+git checkout main
+git reset --hard origin/main
+npm.cmd ci
+npm.cmd run build
+grainfas_start_Services.bat
 </pre>
 
 <div class="ok">

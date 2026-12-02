@@ -1104,6 +1104,21 @@ export default function IncomeTaxReportScreen({
   const scheduleNoFilterMeta = useMemo(() => resolveFilterMeta(reportType, 'scheduleNo'), filterMetaDeps);
   const mcodeFilterMeta = useMemo(() => resolveFilterMeta(reportType, 'mcode'), filterMetaDeps);
   const spNoFilterMeta = useMemo(() => resolveFilterMeta(reportType, 'spNo'), filterMetaDeps);
+  const decimalScheduleOptions = useMemo(() => {
+    const opts = scheduleOptions
+      .filter((o) => {
+        const n = Number(o.NO ?? o.value);
+        return Number.isFinite(n) && Math.abs(n - Math.trunc(n)) > 1e-9;
+      })
+      .map((o) => {
+        const n = Number(o.NO ?? o.value);
+        const no = n.toFixed(2);
+        return { ...o, value: no, NO: no, label: String(o.NAME ?? o.label ?? '').trim() };
+      })
+      .sort((a, b) => Number(a.value) - Number(b.value));
+    if (!spNoFilterMeta.includeAll) return opts;
+    return [{ value: '0', label: 'All schedules', NO: '0', NAME: 'All schedules' }, ...opts];
+  }, [scheduleOptions, spNoFilterMeta.includeAll]);
   const sbCodeFilterMeta = useMemo(() => resolveFilterMeta(reportType, 'sbCode'), filterMetaDeps);
   const ebCodeFilterMeta = useMemo(() => resolveFilterMeta(reportType, 'ebCode'), filterMetaDeps);
   const needsMasterAccountPick =
@@ -1382,6 +1397,8 @@ export default function IncomeTaxReportScreen({
   const [brokerLedgerDrill, setBrokerLedgerDrill] = useState(null);
   const [outstandingMonthDrill, setOutstandingMonthDrill] = useState(null);
   const [drillRows, setDrillRows] = useState([]);
+  const [drillColumns, setDrillColumns] = useState([]);
+  const [cashFlowDrill, setCashFlowDrill] = useState(null);
   const [drillLoading, setDrillLoading] = useState(false);
   const [billPrintOpen, setBillPrintOpen] = useState(false);
   const [billPrintParams, setBillPrintParams] = useState(null);
@@ -1430,6 +1447,11 @@ export default function IncomeTaxReportScreen({
     } else if (getReportDef(reportType).filters?.includes('scode')) {
       setScode('');
     }
+  }, [reportType]);
+
+  useEffect(() => {
+    if (getReportDef(reportType).filters?.includes('showPan')) setPanYn('N');
+    if (resolveFilterMeta(reportType, 'spNo').includeAll) setSpNo('0');
   }, [reportType]);
 
   useEffect(() => {
@@ -1591,6 +1613,7 @@ export default function IncomeTaxReportScreen({
     inExpenseDrill || inLabourDrill || inOutstandingMonthDrill || inBrokerDrill || inVoucherDrill || inBrokerLedgerDrill;
 
   const displayColumns = useMemo(() => {
+    if (cashFlowDrill && drillColumns.length) return drillColumns;
     if (inLabourDrill && def?.drillDisplayColumns?.length) return def.drillDisplayColumns;
     if (inOutstandingMonthDrill && def?.drillDisplayColumns?.length) return def.drillDisplayColumns;
     if (inExpenseDrill && def?.drillDisplayColumns?.length) return def.drillDisplayColumns;
@@ -1604,9 +1627,9 @@ export default function IncomeTaxReportScreen({
       return def.detailDisplayColumns;
     }
     return resolveDisplayColumns(reportType, columns, rows);
-  }, [inLabourDrill, inOutstandingMonthDrill, inExpenseDrill, inBrokerDrill, inVoucherDrill, inBrokerLedgerDrill, inBrokerSummaryView, inBrokerItemSummaryView, inInsuranceSummaryView, def?.drillDisplayColumns, def?.summaryDisplayColumns, def?.detailDisplayColumns, reportType, columns, rows, mcn]);
+  }, [cashFlowDrill, drillColumns, inLabourDrill, inOutstandingMonthDrill, inExpenseDrill, inBrokerDrill, inVoucherDrill, inBrokerLedgerDrill, inBrokerSummaryView, inBrokerItemSummaryView, inInsuranceSummaryView, def?.drillDisplayColumns, def?.summaryDisplayColumns, def?.detailDisplayColumns, reportType, columns, rows, mcn]);
 
-  const activeReportRows = inReportDrill ? drillRows : rows;
+  const activeReportRows = cashFlowDrill ? drillRows : inReportDrill ? drillRows : rows;
 
   const reportRows = useMemo(
     () =>
@@ -2211,9 +2234,108 @@ export default function IncomeTaxReportScreen({
     [apiBase, reportApiPath, reportType, compCode, compUid, sdt, edt]
   );
 
+  const cashFlowAccountClick =
+    (reportType === 'cash-flow' && !cashFlowDrill) || cashFlowDrill?.level === 'month';
+  const cashFlowMonthClick = reportType === 'cash-flow-monthly' && !cashFlowDrill;
+
+  const fetchCashFlowLedger = useCallback(
+    async (row) => {
+      const code = String(row.DC_CODE ?? row.dc_code ?? '').trim().toUpperCase();
+      const name = String(row.NAME ?? row.name ?? '').trim();
+      if (!code || String(row._ROW_KIND ?? '').toLowerCase() !== 'detail') return;
+      const parentMonth =
+        cashFlowDrill?.level === 'month'
+          ? {
+              label: cashFlowDrill.label,
+              monthKey: cashFlowDrill.monthKey,
+              rows: drillRows,
+              columns: drillColumns,
+              ledgerRows: cashFlowDrill.ledgerRows,
+              ledgerColumns: cashFlowDrill.ledgerColumns,
+            }
+          : null;
+      setDrillLoading(true);
+      try {
+        const { data } = await axios.post(
+          apiUrl(apiBase, reportApiPath),
+          {
+            ...buildPayload(),
+            detail_mode: 'ledger',
+            detail_code: code,
+            detail_month: parentMonth?.monthKey || '',
+          },
+          reqOpts
+        );
+        const list = Array.isArray(data?.rows) ? data.rows : [];
+        setDrillRows(list.map((r, idx) => ({ ...r, _id: `cash-ledger-${idx}` })));
+        setDrillColumns(Array.isArray(data?.columns) ? data.columns : []);
+        setCashFlowDrill({
+          level: 'ledger',
+          label: [code, name].filter(Boolean).join(' '),
+          parentMonth,
+        });
+        if (!list.length) alert(`No cash entries for ${code}.`);
+      } catch (e) {
+        const msg = e?.response?.data?.error || e.message || 'Ledger load failed';
+        alert(msg);
+      } finally {
+        setDrillLoading(false);
+      }
+    },
+    [apiBase, reportApiPath, cashFlowDrill, drillRows, drillColumns, compCode, compUid, sdt, edt, mcode, panYn, spNo]
+  );
+
+  const fetchCashFlowMonth = useCallback(
+    async (row) => {
+      if (isIncomeTaxGrandTotalRow(row)) return;
+      const monthKey = String(row.MTH_KEY ?? row.mth_key ?? '').trim();
+      const label = String(row.MONTH ?? row.month ?? '').trim();
+      if (!monthKey) return;
+      setDrillLoading(true);
+      try {
+        const { data } = await axios.post(
+          apiUrl(apiBase, reportApiPath),
+          {
+            ...buildPayload(),
+            detail_mode: 'month',
+            detail_month: monthKey,
+          },
+          reqOpts
+        );
+        const list = Array.isArray(data?.rows) ? data.rows : [];
+        setDrillRows(list.map((r, idx) => ({ ...r, _id: `cash-month-${idx}` })));
+        setDrillColumns(Array.isArray(data?.columns) ? data.columns : []);
+        setCashFlowDrill({
+          level: 'month',
+          label: label || monthKey,
+          monthKey,
+          ledgerRows: Array.isArray(data?.ledgerRows)
+            ? data.ledgerRows.map((r, idx) => ({ ...r, _id: `cash-month-ledger-${idx}` }))
+            : [],
+          ledgerColumns: Array.isArray(data?.ledgerColumns) ? data.ledgerColumns : [],
+        });
+        if (!list.length) alert(`No cash flow for ${label || monthKey}.`);
+      } catch (e) {
+        const msg = e?.response?.data?.error || e.message || 'Month cash flow load failed';
+        alert(msg);
+      } finally {
+        setDrillLoading(false);
+      }
+    },
+    [apiBase, reportApiPath, compCode, compUid, sdt, edt, mcode, panYn, spNo]
+  );
+
   const handleRowClick = useCallback(
     (row) => {
       if (def?.bookDayWiseFormat && isVoucherBookSummaryRow(row)) return;
+      if (cashFlowAccountClick && String(row._ROW_KIND ?? '').toLowerCase() === 'detail' && String(row.DC_CODE ?? row.dc_code ?? '').trim()) {
+        fetchCashFlowLedger(row);
+        return;
+      }
+      if (cashFlowMonthClick && String(row.MTH_KEY ?? row.mth_key ?? '').trim()) {
+        fetchCashFlowMonth(row);
+        return;
+      }
       if (voucherEntryRowDrillEnabled) {
         onOpenVoucher(row, {
           reportType,
@@ -2253,6 +2375,10 @@ export default function IncomeTaxReportScreen({
     },
     [
       def?.bookDayWiseFormat,
+      cashFlowAccountClick,
+      fetchCashFlowLedger,
+      cashFlowMonthClick,
+      fetchCashFlowMonth,
       voucherEntryRowDrillEnabled,
       onOpenVoucher,
       reportType,
@@ -2389,7 +2515,9 @@ export default function IncomeTaxReportScreen({
     setOutstandingMonthDrill(null);
     setBrokerDrill(null);
     setVoucherDrill(null);
+    setCashFlowDrill(null);
     setDrillRows([]);
+    setDrillColumns([]);
     try {
       const { data } = await axios.post(apiUrl(apiBase, reportApiPath), buildPayload(), reqOpts);
       const list = Array.isArray(data?.rows) ? data.rows : [];
@@ -2435,7 +2563,9 @@ export default function IncomeTaxReportScreen({
       setOutstandingMonthDrill(null);
       setBrokerDrill(null);
       setVoucherDrill(null);
+      setCashFlowDrill(null);
       setDrillRows([]);
+      setDrillColumns([]);
       try {
         const { data } = await axios.post(
           apiUrl(apiBase, reportApiPath),
@@ -2720,6 +2850,15 @@ export default function IncomeTaxReportScreen({
             </select>
           </ItaxField>
         );
+      case 'showPan':
+        return (
+          <ItaxField key={key} label={label} hint={hint} fullWidth={fullWidth}>
+            <select className={inputClass} value={panYn === 'Y' ? 'Y' : 'N'} disabled={loading} onChange={(e) => setPanYn(e.target.value)}>
+              <option value="N">N</option>
+              <option value="Y">Y</option>
+            </select>
+          </ItaxField>
+        );
       case 'mcode':
         if (manualCode && pickList === 'masterBroker') {
           return (
@@ -2844,15 +2983,16 @@ export default function IncomeTaxReportScreen({
         );
       case 'spNo':
         if (pickList === 'scheduleMaster') {
+          const schedulePickOptions = spNoFilterMeta.decimalOnly ? decimalScheduleOptions : scheduleOptions;
           return (
             <ItaxField key={key} label={required ? `${label} *` : label} hint={hint} fullWidth={fullWidth}>
               <MasterPartyPickList
-                options={scheduleOptions}
+                options={schedulePickOptions}
                 value={spNo}
                 onChange={(v) => setSpNo(String(v ?? '').trim())}
                 disabled={loading}
                 title={label}
-                placeholder="Schedule no."
+                placeholder={spNoFilterMeta.includeAll ? '0 = all schedules' : 'Schedule no.'}
                 showSearchIcon
                 onFilterChange={handleScheduleFilterChange}
                 onOpen={handleSchedulePickerOpen}
@@ -3211,6 +3351,25 @@ export default function IncomeTaxReportScreen({
               reportId={reportType || helpModuleId}
               compactMobile={isMobileUi}
               onBack={() => {
+                if (cashFlowDrill?.level === 'ledger' && cashFlowDrill.parentMonth) {
+                  const parent = cashFlowDrill.parentMonth;
+                  setCashFlowDrill({
+                    level: 'month',
+                    label: parent.label,
+                    monthKey: parent.monthKey,
+                    ledgerRows: parent.ledgerRows,
+                    ledgerColumns: parent.ledgerColumns,
+                  });
+                  setDrillRows(parent.rows || []);
+                  setDrillColumns(parent.columns || []);
+                  return;
+                }
+                if (cashFlowDrill) {
+                  setCashFlowDrill(null);
+                  setDrillRows([]);
+                  setDrillColumns([]);
+                  return;
+                }
                 if (inLabourDrill) {
                   setLabourDrill(null);
                   setDrillRows([]);
@@ -3251,6 +3410,16 @@ export default function IncomeTaxReportScreen({
           </div>
 
           <p className="itax-screen__meta">
+            {cashFlowDrill?.label ? (
+              <>
+                <strong>
+                  {cashFlowDrill.level === 'ledger'
+                    ? `Ledger — ${cashFlowDrill.label} (cash entries only)`
+                    : `Cash flow — ${cashFlowDrill.label}`}
+                </strong>
+                {' · '}
+              </>
+            ) : null}
             {inBrokerDrill && brokerDrill?.label ? (
               <>
                 <strong>Detail for {brokerDrill.label}</strong>
@@ -3298,6 +3467,9 @@ export default function IncomeTaxReportScreen({
             {saleBillDrillEnabled ? <> · Tap a row to open sale bill</> : null}
             {voucherEntryRowDrillEnabled ? <> · Tap a voucher line to open voucher entry</> : null}
             {voucherLedgerRowDrillEnabled ? <> · Tap a voucher line to view ledger entries</> : null}
+            {cashFlowAccountClick ? <> · Tap an account to view its cash ledger</> : null}
+            {cashFlowMonthClick ? <> · Tap a month to view that month’s cash flow and ledger</> : null}
+            {cashFlowDrill?.level === 'month' ? <> · Cash ledger for this month is below</> : null}
             {brokerLedgerRowDrillEnabled ? <> · Tap a broker row to view broker ledger</> : null}
             {chantGroups === 'lotRate' ? <> · Grouped by supplier, item, lot and rate</> : null}
             {chantGroups === 'item' ? <> · Grouped by supplier and item</> : null}
@@ -3522,6 +3694,10 @@ export default function IncomeTaxReportScreen({
                       monthOutstandingRowDrillEnabled ||
                       voucherLedgerRowDrillEnabled ||
                       saleBillDrillEnabled ||
+                      (cashFlowAccountClick &&
+                        String(r._ROW_KIND ?? '').toLowerCase() === 'detail' &&
+                        Boolean(String(r.DC_CODE ?? r.dc_code ?? '').trim())) ||
+                      (cashFlowMonthClick && Boolean(String(r.MTH_KEY ?? r.mth_key ?? '').trim())) ||
                       (ledgerDrillEnabled && onOpenLedger && Boolean(code)));
                   return (
                     <tr
@@ -3535,7 +3711,9 @@ export default function IncomeTaxReportScreen({
                         isPartyTotal || isBillTotal ? 'itax-party-total' : '',
                         isBrokerTotal ? 'itax-broker-total' : '',
                         rowClickable
-                          ? voucherEntryRowDrillEnabled
+                          ? cashFlowAccountClick || cashFlowMonthClick
+                            ? 'itax-row--ledger'
+                            : voucherEntryRowDrillEnabled
                             ? 'itax-row--voucher-entry'
                             : brokerSummaryRowDrillEnabled || brokerItemSummaryRowDrillEnabled
                             ? 'itax-row--broker-drill'
@@ -3690,6 +3868,35 @@ export default function IncomeTaxReportScreen({
             </table>
             )}
           </div>
+          {cashFlowDrill?.level === 'month' && cashFlowDrill.ledgerRows?.length ? (
+            <div className="itax-screen__table-wrap" role="region" aria-label="Cash ledger">
+              <p className="itax-screen__meta">
+                <strong>Cash ledger — {cashFlowDrill.label}</strong>
+              </p>
+              <table className="table-report itax-table">
+                <thead>
+                  <tr>
+                    {(cashFlowDrill.ledgerColumns || []).map((c) => (
+                      <th key={c.key} className={c.type === 'num' ? 'num' : ''}>
+                        {c.label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {cashFlowDrill.ledgerRows.map((r) => (
+                    <tr key={r._id} className={isIncomeTaxGrandTotalRow(r) ? 'itax-grand-total' : ''}>
+                      {(cashFlowDrill.ledgerColumns || []).map((c) => (
+                        <td key={c.key} className={c.type === 'num' ? 'num' : ''}>
+                          {renderReportCell(r, c)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : null}
         </div>
       </div>
       <SaleBillPrintModal

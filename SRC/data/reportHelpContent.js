@@ -599,14 +599,16 @@ export const REPORT_HELP = {
   'voucher-books-module': {
     title: 'Voucher Books',
     summary:
-      'Cash book, bank book, journal book, day book, bank statement and bank reconciliation — from VFP BW_MENU books popup.',
+      'Cash book, cash flow, bank book, journal book, day book, bank statement and bank reconciliation — from VFP BW_MENU books popup.',
     sections: [
       section('Source', [
         'Mapped from e:\\gfasorcl\\menu\\BW_MENU.MPR — Books popup.',
-        'Forms: rptcasbk, rptbanbk, rptjoubk, daybook · Program: e:\\gfasorcl\\prg\\BOOKS.PRG.',
+        'Forms: rptcasbk, cashflow, rptbanbk, rptjoubk, daybook · Program: e:\\gfasorcl\\prg\\BOOKS.PRG.',
       ]),
       section('Reports', [
         'Cash Book / Bank Book — account ledger with opening balance (schedule 9.10 / 9.20).',
+        'Cash Flow — fund flow of a cash account: opening, receipts, payments, schedule totals, closing.',
+        'Cash Flow Monthly — month-wise cash in hand: opening, addition, bank deposit, expense, purchase, drawing, others, closing.',
         'CashBookSum / BankBookSum — date-wise debit/credit summary.',
         'Journal Book / JournalBookSum — journal voucher detail or grouped by date and number.',
         'DayBook — all voucher types for the period (cash account as base).',
@@ -630,6 +632,39 @@ export const REPORT_HELP = {
         'Each day: CASH IN HAND (opening) → vouchers → Day Total → Closing Balance.',
         'Next day opening equals previous day closing balance.',
         'Tap a voucher line to open Cash / Bank / Journal entry; Back returns to this report.',
+      ]),
+    ],
+  },
+
+  'cash-flow': {
+    title: 'Cash Flow',
+    summary: 'Fund flow of a cash account (VFP DO FORM cashflow WITH 1, procedure CASHFLOW).',
+    sections: [
+      section('Filters', [
+        'Cash A/c (schedule 9.10). The first cash account is filled in.',
+        'From date and To date.',
+        'Pan (Y/N) — Y shows City and Pan. N hides them.',
+        'Specific Schedule — 0 prints every schedule. Help lists only schedule numbers with a decimal, such as 1.10 or 5.20. Any other number prints only that schedule and hides opening and closing.',
+      ]),
+      section('Layout', [
+        'Op.Balance, then each schedule with its accounts, Schedule Total, TOTAL of receipts and payments, and CLOSING BALANCE.',
+        'Receipts are debit amounts. Payments are credit amounts.',
+        'Closing balance = opening + receipts − payments.',
+        'Tap an account to open its ledger. Only entries whose other side is the cash account are shown.',
+      ]),
+    ],
+  },
+
+  'cash-flow-monthly': {
+    title: 'Cash Flow Monthly',
+    summary: 'Month-wise cash in hand (VFP DO FORM cashflow WITH 2, procedure CASHFLOW_MONTHLY).',
+    sections: [
+      section('Filters', ['Cash A/c (schedule 9.10)', 'From date', 'To date']),
+      section('Columns', [
+        'Month, Opening, Addition, Bank Dep. (schedule 9), Cash Exp. (schedule 15 and above), Cash Pur. (schedule 5), Cash Drawing (schedule 1–2), Cash Others, Closing Bal.',
+        'Each month closing becomes the next month opening.',
+        'TOTAL opening is the first month opening. TOTAL closing is the last month closing.',
+        'Tap a month to see that month’s cash flow and the cash ledger. Tap an account in that cash flow to open its ledger for the month, limited to the cash account.',
       ]),
     ],
   },
@@ -708,7 +743,7 @@ export const REPORT_HELP = {
         'F1 or ? opens item, account, godown, and cost help.',
         'Save writes PRODUCT, LOTSTOCK, and the labour / stitch / freight ledger.',
         'Edit needs a modification reason. Delete asks for a reason.',
-        'List opens saved dharra vouchers. Click a row, then Open, Edit, Delete, or Print. Print opens Print, PDF, Excel, and WhatsApp.',
+        'List opens saved dharra vouchers. Click a row, then Open, Edit, Delete, or Print. Print shows the voucher on screen, then Print, PDF, Excel, or WhatsApp.',
       ]),
     ],
   },

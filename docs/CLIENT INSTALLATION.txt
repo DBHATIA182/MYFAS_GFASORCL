@@ -1,72 +1,89 @@
 GFASORCL CLIENT PC — INSTALLATION STEPS
 ========================================
-Project folder: GFASORCL\APPTEST (e.g. E:\GFASORCL\APPTEST on dev PC)
+Folder: F:\GFASORCL\APPTEST
+Git branch: main
+Repo: https://github.com/DBHATIA182/MYFAS_GFASORCL.git
 
-PREREQUISITES (one time per PC)
---------------------------------
-- Git for Windows (git --version)
-- Node.js LTS (node --version)
-- cloudflared (for tunnel)
-- Oracle Instant Client under ..\oracle_bridge\instantclient_23_0
-  (parent of APPTEST, e.g. E:\GFASORCL\oracle_bridge\instantclient_23_0)
-- tnsnames.ora in GFASORCL root (parent of APPTEST)
+Create the Cloudflare tunnel and DNS before you install on this PC.
+Do not create the tunnel again on the client.
+Bring config.yml, connection.config.json, and the tunnel <uuid>.json.
+In config.yml, credentials-file must be:
+  F:\GFASORCL\APPTEST\<uuid>.json
+Web port 5173. API port 5002.
 
-FIRST-TIME / REFRESH INSTALL
-----------------------------
-1. Copy oracle_bridge and APPTEST under GFASORCL\
-   (If refreshing: rename old APPTEST first.)
+PREREQUISITES
+-------------
+- Git for Windows
+- Node.js LTS
+- cloudflared
+- Oracle Instant Client:
+  F:\GFASORCL\oracle_bridge\instantclient_23_0
 
-2. cd E:\GFASORCL\APPTEST   (your actual drive/path)
+1. MARK THE FOLDER SAFE (once, before any other Git command)
+-----------------------------------------------------------
+git config --global --add safe.directory F:/GFASORCL/APPTEST
 
-3. Open PowerShell (Administrator for setup scripts later).
+Without this line, git fetch stops with "dubious ownership"
+because F: does not record who owns the folder.
 
-4. Run setup on existing copy (optional if only refreshing from Git):
-   ..\setup-client.ps1 -ClientKey "your-client" -AutoInstallNode:$false -AutoInstallCloudflared:$false
-   (Use your real client key from connection.config.json.)
+2. FIRST INSTALL
+----------------
+cd /d F:\GFASORCL
+ren APPTEST APPTEST_old
 
-5. Rename APPTEST to APPTEST_old
-   cd E:\GFASORCL
-   ren APPTEST APPTEST_old
+git clone -b main https://github.com/DBHATIA182/MYFAS_GFASORCL.git F:\GFASORCL\APPTEST
 
-6. git clone <your-repo-url> APPTEST
+Copy the three tunnel files into the new folder
+(from the office, or from APPTEST_old). Do not copy node_modules.
 
-7. cd E:\GFASORCL\APPTEST
+copy /Y F:\GFASORCL\APPTEST_old\connection.config.json F:\GFASORCL\APPTEST\
+copy /Y F:\GFASORCL\APPTEST_old\config.yml F:\GFASORCL\APPTEST\
+copy /Y F:\GFASORCL\APPTEST_old\<uuid>.json F:\GFASORCL\APPTEST\
 
-   Copy local files from APPTEST_old (Git does not keep these):
-   - connection.config.json
-   - config.yml
-   - tunnel *.json (cloudflared credentials in app folder)
+cd /d F:\GFASORCL\APPTEST
+npm.cmd ci
+npm.cmd run build
+grainfas_start_Services.bat
 
-   Install and build:
-   npm ci
-   npm run build
+Use npm.cmd, not npm. PowerShell blocks npm.ps1.
+Log after start: F:\GFASORCL\APPTEST\logs\grainfas-stack.log
 
-8. setup-windal-autostart.cmd          (Run as Administrator)
-   Creates scheduled task: FAS-<clientName>-AppStack
-   Starts API + Vite + tunnel ~1 min after Windows sign-in.
-   Test: schtasks /Run /TN "FAS-<your-client>-AppStack"
-   Log: logs\autostart-bootstrap.log , logs\windal-stack.log
+If clone fails, put the old folder back:
+cd /d F:\GFASORCL
+ren APPTEST_old APPTEST
+grainfas_start_Services.bat
 
-9. setup-windal-git-update.cmd        (Run as Administrator)
-   Creates scheduled task: git_dal_update
-   Each run: STOP services -> git pull + npm ci + build -> RESTART
-   Log: logs\git-auto-update.log
+3. LATER UPDATES (use this every time)
+--------------------------------------
+Double-click the Desktop shortcut "APPTEST Update"
+or:
 
-MANUAL UPDATE ANYTIME
----------------------
+cd /d F:\GFASORCL\APPTEST
 Update-APPTEST-From-Desktop.cmd
-  or
-powershell -ExecutionPolicy Bypass -File .\run-desktop-update.ps1 -AppRoot "E:\GFASORCL\APPTEST" -Branch main
 
-DEV PC — PUSH CHANGES
----------------------
-cd E:\GFASORCL\APPTEST
-.\push-all-to-git.ps1 -CommitMessage "your message"
+That stops this app, pulls main, rebuilds, and starts
+grainfas_start_Services.bat.
+Log: F:\GFASORCL\APPTEST\logs\desktop-update.log
 
-RUN STACK (manual)
-------------------
-$env:PORT=5002; node server.cjs
-npm run dev -- --host 0.0.0.0 --port 5173
-cloudflared tunnel --config config.yml run
+Create the shortcut once:
+cd /d F:\GFASORCL\APPTEST
+powershell -ExecutionPolicy Bypass -File .\create-desktop-update-shortcut.ps1
 
-Mobile: open the same company web URL as desktop (not localhost).
+If the log says dubious ownership, run this again, then APPTEST Update:
+git config --global --add safe.directory F:/GFASORCL/APPTEST
+
+Do not double-click update-from-git.ps1.
+
+4. HAND UPDATE (only if the .cmd cannot be used)
+-------------------------------------------------
+cd /d F:\GFASORCL\APPTEST
+git config --global --add safe.directory F:/GFASORCL/APPTEST
+git fetch origin
+git checkout main
+git reset --hard origin/main
+npm.cmd ci
+npm.cmd run build
+grainfas_start_Services.bat
+
+The updater only takes main. A change reaches this PC after it is on main at GitHub.
+The update keeps connection.config.json, config.yml, and the tunnel JSON.

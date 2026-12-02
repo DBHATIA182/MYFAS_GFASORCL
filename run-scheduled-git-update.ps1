@@ -76,6 +76,10 @@ try {
     Write-Log 'All services stopped.' 'OK'
 
     Write-Log 'Step 2/3: Git pull and rebuild (services remain stopped)...'
+    # Drives that do not record ownership make git fetch fail before any pull.
+    $env:GIT_CONFIG_COUNT = '1'
+    $env:GIT_CONFIG_KEY_0 = 'safe.directory'
+    $env:GIT_CONFIG_VALUE_0 = '*'
     $updateScript = Join-Path $AppRoot 'update-from-git.ps1'
     if (-not (Test-Path -LiteralPath $updateScript)) {
         throw "Missing $updateScript"

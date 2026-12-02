@@ -18,6 +18,12 @@ if not exist "%APP_ROOT%" (
 cd /d "%APP_ROOT%"
 if not exist logs mkdir logs
 
+REM F: and some external disks do not record ownership. Without this, git fetch
+REM stops with "dubious ownership" before any files are updated.
+set "GIT_CONFIG_COUNT=1"
+set "GIT_CONFIG_KEY_0=safe.directory"
+set "GIT_CONFIG_VALUE_0=*"
+
 set "STAMP=%DATE% %TIME%"
 set "LOG_FILE=%APP_ROOT%\logs\desktop-update.log"
 echo.>> "%LOG_FILE%"

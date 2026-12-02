@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { toDisplayDate, toOracleDateFromAny } from './dateFormat';
 import { downloadExcelRows } from './excelExport';
-import { generatePDF, getPdfBlob, printPdfBlob, sharePdfWithWhatsApp } from './pdfgenerator';
+import { buildReportHtml, generatePDF, getPdfBlob, printPdfBlob, sharePdfWithWhatsApp } from './pdfgenerator';
 import { mapCompdetPrintHeader } from './voucherPrint';
 import { apiUrl } from './resolveApiBase';
 
@@ -161,6 +161,27 @@ export function downloadDharraVoucherExcel(payload, formData) {
   rows.push(excelLine('RECEIVED TOTAL', payload?.received_totals || {}, '', ''));
   const company = formData?.comp_name || formData?.COMP_NAME || 'Dharra';
   downloadExcelRows(rows, 'Dharra', `${company}_Dharra_${h.r_no || 'doc'}`);
+}
+
+export async function loadDharraVoucherPrint(apiBase, ctx) {
+  const prepared = await prepareDharraVoucher(apiBase, ctx);
+  const body = buildReportHtml('dharra-voucher', prepared.payload, prepared.metadata);
+  const previewHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#fff;}body{padding:12px;}</style></head><body>${body}</body></html>`;
+  return { ...prepared, previewHtml };
+}
+
+export async function printPreparedDharra(payload, metadata) {
+  const { blob } = await getPdfBlob('dharra-voucher', payload, metadata);
+  await printPdfBlob(blob);
+}
+
+export async function exportPreparedDharraPdf(payload, metadata) {
+  await generatePDF('dharra-voucher', payload, metadata);
+}
+
+export async function sharePreparedDharraWhatsApp(payload, metadata) {
+  const shareText = `${metadata.companyName || ''}\nDHARRA\n${metadata.period || ''}`.trim();
+  await sharePdfWithWhatsApp('dharra-voucher', payload, metadata, shareText);
 }
 
 export async function printDharraVoucher(apiBase, ctx) {

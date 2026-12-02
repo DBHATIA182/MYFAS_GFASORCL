@@ -158,26 +158,43 @@
 }
 
 .dharra-print-menu {
-  width: min(36rem, 94vw);
-  padding: 1rem 1.1rem 1.15rem;
+  width: min(98vw, 1180px);
+  max-height: min(92vh, 860px);
+  display: flex;
+  flex-direction: column;
   background: #fff;
   border-radius: 12px;
+  overflow: hidden;
 }
 
-.dharra-print-menu h3 {
-  margin: 0;
-  font-size: 1.05rem;
-}
-
-.dharra-print-menu p {
-  margin: 0.2rem 0 0.75rem;
-  color: #334155;
+.dharra-print-menu__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
 }
 
 .dharra-print-menu__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.35rem;
+}
+
+.dharra-print-menu__preview {
+  flex: 1;
+  min-height: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  background: #f8fafc;
+}
+
+.dharra-print-menu__frame {
+  width: 100%;
+  height: min(72vh, 740px);
+  border: 1px solid #cbd5e1;
+  background: #fff;
 }
 
 .dharra-msg {

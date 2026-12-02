@@ -24,6 +24,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# Some client disks (F:, network, exFAT) do not record ownership. Git then
+# refuses every command with "dubious ownership" and fetch never starts.
+# This applies only to this process. It does not change the user's git config.
+function Enable-GitSafeDirectory {
+    $n = 0
+    if ($env:GIT_CONFIG_COUNT -match '^\d+$') { $n = [int]$env:GIT_CONFIG_COUNT }
+    Set-Item -Path "Env:GIT_CONFIG_KEY_$n" -Value 'safe.directory'
+    Set-Item -Path "Env:GIT_CONFIG_VALUE_$n" -Value '*'
+    $env:GIT_CONFIG_COUNT = [string]($n + 1)
+}
+Enable-GitSafeDirectory
+
 if ([string]::IsNullOrWhiteSpace($AppRoot)) {
     $AppRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 }
