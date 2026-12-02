@@ -22,7 +22,7 @@ echo.
 echo Each run will:
 echo   1. STOP GFAS services (API, Vite, tunnel, autostart tasks, ports 5001/5002/5173)
 echo   2. git pull + npm ci + build
-echo   3. RESTART services (start-apptest-services.ps1)
+echo   3. RESTART services (grainfas_start_Services.bat)
 echo.
 echo Schedule defaults:
 echo   - Daily at 02:00 (change with -DailyTime "03:30")

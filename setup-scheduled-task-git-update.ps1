@@ -128,7 +128,7 @@ Write-Host ''
 Write-Host 'Each run:' -ForegroundColor Cyan
 Write-Host '  1. Stop node, cloudflared, ports 5001/5002/5173, autostart scheduled tasks'
 Write-Host '  2. git pull + npm ci + build'
-Write-Host '  3. Restart via start-apptest-services.ps1'
+Write-Host '  3. Restart via grainfas_start_Services.bat'
 Write-Host ''
 Write-Host 'Dev PC workflow:' -ForegroundColor Cyan
 Write-Host '  1. push-all-to-git.ps1 on E:\GFASORCL\APPTEST'

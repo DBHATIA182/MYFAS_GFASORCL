@@ -48,12 +48,18 @@ if errorlevel 1 (
 )
 
 echo.
-echo [3/3] Starting APPTEST services...
-echo [3/3] Starting APPTEST services...>> "%LOG_FILE%"
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%APP_ROOT%\start-apptest-services.ps1" -AppRoot "%APP_ROOT%" >> "%LOG_FILE%" 2>&1
+echo [3/3] Starting services with grainfas_start_Services.bat...
+echo [3/3] Starting services with grainfas_start_Services.bat...>> "%LOG_FILE%"
+if not exist "%APP_ROOT%\grainfas_start_Services.bat" (
+  echo [ERROR] grainfas_start_Services.bat not found in "%APP_ROOT%"
+  echo [ERROR] grainfas_start_Services.bat not found.>> "%LOG_FILE%"
+  pause
+  exit /b 1
+)
+call "%APP_ROOT%\grainfas_start_Services.bat" >> "%LOG_FILE%" 2>&1
 if errorlevel 1 (
-  echo [ERROR] start-apptest-services failed. Check "%LOG_FILE%"
-  echo [ERROR] start-apptest-services failed.>> "%LOG_FILE%"
+  echo [ERROR] grainfas_start_Services.bat failed. Check "%LOG_FILE%" and logs\grainfas-stack.log
+  echo [ERROR] grainfas_start_Services.bat failed.>> "%LOG_FILE%"
   pause
   exit /b 1
 )

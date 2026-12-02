@@ -56,7 +56,7 @@
     <li>Start services (grainfas_start_Services.bat)</li>
     <li>Verify on PC and phone</li>
     <li>Auto-start after reboot (Task Scheduler)</li>
-    <li>First Git clone, then later updates</li>
+    <li>First Git clone, then later updates (APPTEST Update)</li>
     <li>Optional: VFP remote invoice upload / WhatsApp PDF</li>
     <li>Troubleshooting</li>
     <li>Quick command cheat-sheet</li>
@@ -107,7 +107,9 @@
     &lt;tunnel-uuid&gt;.json             ← Tunnel credentials (same UUID as in config.yml)
     grainfas_start_Services.bat
     setup-client.ps1
-    update-from-git.ps1
+    Update-APPTEST-From-Desktop.cmd   ← file to run for a client update
+    update-from-git.ps1               ← called by the .cmd; do not double-click it
+    create-desktop-update-shortcut.ps1
   oracle_bridge\
     instantclient_23_0\             ← Oracle Instant Client (required)
 
@@ -244,15 +246,34 @@ npm.cmd run build
 </div>
 
 <h2>10A. Later Git updates</h2>
-<p>After the folder is a clone, do not rename it again:</p>
+<p>After the folder is a clone, do not rename it again. On the client PC, run <strong>Update-APPTEST-From-Desktop.cmd</strong>. Do not make a new updater, and do not double-click <code>update-from-git.ps1</code>.</p>
+<p>That <code>.cmd</code> file is the full update. It stops this app’s services, runs <code>update-from-git.ps1</code>, rebuilds, then starts the stack with <code>grainfas_start_Services.bat</code> (API, production web, and tunnel). It does not open the old <code>start-apptest-services.ps1</code> windows. The PowerShell update script is only the middle step. Running it alone often looks like a failure because Windows blocks <code>.ps1</code> files, and it does not start the app afterwards.</p>
+<ol>
+  <li>Leave <code>Update-APPTEST-From-Desktop.cmd</code> inside that PC’s APPTEST folder (<code>F:\GFASORCL\APPTEST</code> or <code>E:\GFASORCL\APPTEST</code>). The file updates the folder it sits in.</li>
+  <li>If the desktop shortcut is missing, create it once from that folder:
+<pre>cd F:\GFASORCL\APPTEST
+powershell -ExecutionPolicy Bypass -File .\create-desktop-update-shortcut.ps1</pre>
+  </li>
+  <li>Double-click the desktop shortcut <strong>APPTEST Update</strong>. That is the same as double-clicking the <code>.cmd</code> inside APPTEST.</li>
+  <li>If it fails, open <code>logs\desktop-update.log</code> in that same APPTEST folder.</li>
+</ol>
+<div class="warn">
+  <strong>Do not</strong> use the old handwritten “git update on client” steps. Those stop every <code>node.exe</code> and every <code>cloudflared</code> on the PC, including other clients’ tunnels.
+</div>
+<div class="note">
+  Two things make this fail on most client PCs:
+  <ul>
+    <li>The folder is not a Git clone. If <code>.git</code> is missing, the update stops immediately. Do section 10 once: rename the old folder, clone into APPTEST, then copy back only <code>connection.config.json</code>, <code>config.yml</code>, and the tunnel credential file. Do not copy <code>node_modules</code>.</li>
+    <li><code>Update-APPTEST-From-Desktop.cmd</code> always takes branch <strong>main</strong>. Work that is only on another branch does not reach the client until it is on <strong>main</strong> at GitHub.</li>
+  </ul>
+  The update keeps Git-ignored client files: <code>connection.config.json</code>, <code>config.yml</code>, and the tunnel JSON. Confirm those three are still present after the update.
+</div>
+<p>Only when this client must stay on the feature branch (not <code>main</code>), run this instead of the <code>.cmd</code>:</p>
 <pre>cd F:\GFASORCL\APPTEST
 powershell -ExecutionPolicy Bypass -File .\update-from-git.ps1 -Branch cursor/dispatch-challan-hub-entry
 .\grainfas_start_Services.bat</pre>
 <p>Optional scheduled Git update (if file exists): right-click <code>setup-gfasorcl-git-update.cmd</code> → Run as administrator.<br/>
-Task name: <code>git_dal_update</code></p>
-<div class="warn">
-  The update keeps Git-ignored client files: <code>connection.config.json</code>, <code>config.yml</code>, and the tunnel JSON. Confirm those three are still present after the update.
-</div>
+Task name: <code>git_dal_update</code>. That task also pulls <strong>main</strong>.</p>
 
 <h2>11. Optional: VFP remote invoice upload / WhatsApp PDF</h2>
 <p>Remote FoxPro PCs cannot use <code>E:\</code> or UNC shares. They upload PDF over HTTP:</p>
@@ -300,6 +321,14 @@ Task name: <code>git_dal_update</code></p>
     <td><code>setup-gfasorcl-autostart.cmd</code> missing</td>
     <td>Use Task Scheduler PowerShell in section 9B, or copy autostart files from master APPTEST.</td>
   </tr>
+  <tr>
+    <td>Git update failed, or <code>.git</code> missing</td>
+    <td>Run <strong>APPTEST Update</strong> (section 10A), then read <code>logs\desktop-update.log</code>. If the log says <code>.git</code> missing, do the one-time clone in section 10. Do not double-click <code>update-from-git.ps1</code>.</td>
+  </tr>
+  <tr>
+    <td>Update finished but new screens are missing</td>
+    <td><code>Update-APPTEST-From-Desktop.cmd</code> pulls <strong>main</strong> only. The change is not on the client until it is on <strong>main</strong> at GitHub.</td>
+  </tr>
 </table>
 
 <h2>13. Quick command cheat-sheet</h2>
@@ -319,8 +348,14 @@ Copy-Item "F:\GFASORCL\APPTEST_old\connection.config.json" "F:\GFASORCL\APPTEST\
 Copy-Item "F:\GFASORCL\APPTEST_old\config.yml" "F:\GFASORCL\APPTEST\" -Force
 Copy-Item "F:\GFASORCL\APPTEST_old\99a41bff-72ae-47f6-80fe-93d15c7a3a0d.json" "F:\GFASORCL\APPTEST\" -Force
 
-REM Later updates (folder already has .git)
+REM Later updates — double-click desktop shortcut "APPTEST Update"
+REM (Update-APPTEST-From-Desktop.cmd inside APPTEST). Pulls branch main.
+REM Log: logs\desktop-update.log
+REM Create the shortcut once:
 cd F:\GFASORCL\APPTEST
+powershell -ExecutionPolicy Bypass -File .\create-desktop-update-shortcut.ps1
+
+REM Only if this client must stay on the feature branch (not main):
 powershell -ExecutionPolicy Bypass -File .\update-from-git.ps1 -Branch cursor/dispatch-challan-hub-entry
 .\grainfas_start_Services.bat
 

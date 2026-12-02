@@ -86,16 +86,16 @@ try {
     }
     Write-Log 'Git pull and build finished.' 'OK'
 
-    Write-Log 'Step 3/3: Restarting GFASORCL services...'
-    $startScript = Join-Path $AppRoot 'start-apptest-services.ps1'
-    if (-not (Test-Path -LiteralPath $startScript)) {
-        throw "Missing $startScript"
+    Write-Log 'Step 3/3: Restarting GFASORCL services (grainfas_start_Services.bat)...'
+    $startBat = Join-Path $AppRoot 'grainfas_start_Services.bat'
+    if (-not (Test-Path -LiteralPath $startBat)) {
+        throw "Missing $startBat"
     }
-    & $startScript -AppRoot $AppRoot
+    & cmd.exe /c "call `"$startBat`""
     if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
-        throw "start-apptest-services.ps1 failed with exit code $LASTEXITCODE"
+        throw "grainfas_start_Services.bat failed with exit code $LASTEXITCODE"
     }
-    Write-Log 'Services restarted.' 'OK'
+    Write-Log 'Services restarted via grainfas_start_Services.bat.' 'OK'
 
     Write-Log 'Scheduled git update completed successfully.' 'OK'
     exit 0
@@ -104,6 +104,6 @@ try {
     if ($_.ScriptStackTrace) {
         Write-Log $_.ScriptStackTrace 'ERROR'
     }
-    Write-Log 'Scheduled git update FAILED. Run start-apptest-services.ps1 or setup-gfasorcl-autostart task manually.' 'ERROR'
+    Write-Log 'Scheduled git update FAILED. Run grainfas_start_Services.bat manually.' 'ERROR'
     exit 1
 }
