@@ -30,7 +30,8 @@ if not exist "%APP_ROOT%\push-all-to-git.ps1" (
 echo.
 echo Folder: %APP_ROOT%
 echo This sends the latest files in this folder to GitHub.
-echo It uses the branch this folder is already on.
+echo It updates the current branch and main.
+echo GitHub's home page and the client updater both use main.
 echo.
 set "COMMIT_MSG="
 set /p COMMIT_MSG=Commit message (press Enter for automatic): 
