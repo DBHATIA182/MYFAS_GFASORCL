@@ -1,5 +1,6 @@
 import React from 'react';
 import VoucherDmyDateInput from './VoucherDmyDateInput';
+import { PartyEditButton } from './MasterPartyCreateModal';
 import { addDaysToYmd } from '../utils/dateFormat';
 
 function HelpBtn({ onClick, title = 'Search help (F1)' }) {
@@ -38,6 +39,7 @@ export default function PurchaseBillHeaderPanel({
   onFooter,
   resolveParty,
   resolveBroker,
+  onEditAccount,
   setHelpField,
   openHelp,
   openGodownHelp,
@@ -221,6 +223,12 @@ export default function PurchaseBillHeaderPanel({
       <div className="pb-mock-header__row pb-mock-header__row--r2">
         <Cell label="Supplier">
           <span className="pb-mock-inline">
+            {header.code ? (
+              <PartyEditButton
+                onClick={() => onEditAccount?.('party', header.code)}
+                title="Edit supplier account"
+              />
+            ) : null}
             <input
               className="form-input pb-mock-inp"
               value={header.code}
@@ -271,6 +279,12 @@ export default function PurchaseBillHeaderPanel({
       <div className="pb-mock-header__row pb-mock-header__row--r3">
         <Cell label="Broker">
           <span className="pb-mock-inline">
+            {header.b_code ? (
+              <PartyEditButton
+                onClick={() => onEditAccount?.('broker', header.b_code)}
+                title="Edit broker account"
+              />
+            ) : null}
             <input
               className="form-input pb-mock-inp"
               value={header.b_code}

@@ -3,6 +3,11 @@ import TrialBalanceDesktopTable from './TrialBalanceDesktopTable';
 import TrialDateWiseDesktopTable from './TrialDateWiseDesktopTable';
 import { formatLedgerDateDisplay } from '../utils/dateFormat';
 import {
+  billLedgerDisplayDays,
+  billLedgerInterestDays,
+  billLedgerLineDays,
+} from '../utils/billLedgerDetail';
+import {
   sortTrialBalanceRows,
   trialBalanceRowKind,
   trialBalanceRowLabel,
@@ -651,6 +656,13 @@ export default function ReportTable({
     let sumCurrent = 0;
     let sumInterest = 0;
     let sumClosePlusInt = 0;
+    const asOfDate = meta?.billLedgerAsOfDate ?? '';
+    const billLinesByKey = new Map();
+    (data || []).forEach((row) => {
+      const key = billKeyOf(row);
+      if (!billLinesByKey.has(key)) billLinesByKey.set(key, []);
+      billLinesByKey.get(key).push(row);
+    });
     const displayRows = [];
 
     let billDr = 0;
@@ -678,7 +690,7 @@ export default function ReportTable({
 
       sumCurrent += billCurrent;
       const intAmt = billLedgerInterest ? parseFloat(row.INTEREST_AMT ?? row.interest_amt ?? '') || 0 : 0;
-      const idays = billLedgerInterest ? (row.INTEREST_DAYS ?? row.interest_days ?? '') : '';
+      const pendingDays = billLedgerDisplayDays(billLinesByKey.get(curKey) || [row], asOfDate);
       const closePlusInt = billLedgerInterest ? billCurrent + intAmt : null;
       if (billLedgerInterest) {
         sumInterest += intAmt;
@@ -694,7 +706,8 @@ export default function ReportTable({
         DR_AMT: billDr,
         CR_AMT: billCr,
         CL_BALANCE: billCurrent,
-        INTEREST_DAYS: idays === '' || idays == null ? null : idays,
+        PENDING_DAYS: pendingDays,
+        INTEREST_DAYS: billLedgerInterest ? billLedgerInterestDays(row) : null,
         INTEREST_AMT: intAmt,
         CLOSE_PLUS_INT: closePlusInt,
       });
@@ -704,19 +717,34 @@ export default function ReportTable({
       billCurrent = 0;
     });
 
-    const intHead = billLedgerInterest ? (
+    const daysText = (days) => (days == null || days === '' ? '—' : String(days));
+    const daysCell = (days, intDays) => (
       <>
-        <th className="text-right col-bill-ledger-int-days" scope="col" title="Interest days">
+        <span>{daysText(days)}</span>
+        {intDays != null ? <span className="bill-ledger-int-days">Int {intDays}</span> : null}
+      </>
+    );
+    const intHead = (
+      <>
+        <th
+          className="text-right col-bill-ledger-int-days"
+          scope="col"
+          title="Pending days to the payment cut-off, or days taken to receive payment when the bill is cleared"
+        >
           Days
         </th>
-        <th className="text-right bill-ledger-th-interest col-bill-ledger-int-amt" scope="col">
-          Int
-        </th>
-        <th className="text-right col-bill-ledger-int-close" scope="col" title="Closing + interest">
-          Cl+int
-        </th>
+        {billLedgerInterest ? (
+          <>
+            <th className="text-right bill-ledger-th-interest col-bill-ledger-int-amt" scope="col">
+              Int
+            </th>
+            <th className="text-right col-bill-ledger-int-close" scope="col" title="Closing + interest">
+              Cl+int
+            </th>
+          </>
+        ) : null}
       </>
-    ) : null;
+    );
 
     const firstRow = data?.[0] || {};
     const partyCodeTop = String(meta?.billLedgerPartyCode ?? firstRow.CODE ?? firstRow.code ?? '').trim();
@@ -745,7 +773,7 @@ export default function ReportTable({
             {/*
               One <col> per table column (must match thead th count exactly).
               With interest: 7 + Dr/Cr/Bal + Days/Int/Cl+int = 13 cols.
-              Without: 7 + Dr/Cr/Bal = 10 cols.
+              Without: 7 + Dr/Cr/Bal + Days = 11 cols.
             */}
             {billLedgerInterest ? (
               <>
@@ -759,22 +787,23 @@ export default function ReportTable({
                 <col style={{ width: '10%' }} />
                 <col style={{ width: '10%' }} />
                 <col style={{ width: '10%' }} />
-                <col style={{ width: '5%' }} />
-                <col style={{ width: '10%' }} />
-                <col style={{ width: '9.5%' }} />
+                <col style={{ width: '6%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '9%' }} />
               </>
             ) : (
               <>
-                <col style={{ width: '10%' }} />
-                <col style={{ width: '14%' }} />
+                <col style={{ width: '9%' }} />
+                <col style={{ width: '13%' }} />
                 <col style={{ width: '3%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '14%' }} />
-                <col style={{ width: '8%' }} />
+                <col style={{ width: '13%' }} />
+                <col style={{ width: '13%' }} />
+                <col style={{ width: '7%' }} />
                 <col style={{ width: '4%' }} />
-                <col style={{ width: '11%' }} />
-                <col style={{ width: '11%' }} />
-                <col style={{ width: '11%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '10%' }} />
+                <col style={{ width: '8%' }} />
               </>
             )}
           </colgroup>
@@ -841,11 +870,11 @@ export default function ReportTable({
                     <td className="text-right col-bill-ledger-amt">
                       <strong>{fmtAlways(item.CL_BALANCE)}</strong>
                     </td>
+                    <td className="text-right col-bill-ledger-int-days">
+                      <strong>{daysCell(item.PENDING_DAYS, billLedgerInterest ? item.INTEREST_DAYS : null)}</strong>
+                    </td>
                     {billLedgerInterest ? (
                       <>
-                        <td className="text-right col-bill-ledger-int-days">
-                          <strong>{item.INTEREST_DAYS != null && item.INTEREST_DAYS !== '' ? item.INTEREST_DAYS : '—'}</strong>
-                        </td>
                         <td className="text-right bill-ledger-interest-amt col-bill-ledger-int-amt">
                           <strong>{fmtAlways(item.INTEREST_AMT)}</strong>
                         </td>
@@ -863,6 +892,8 @@ export default function ReportTable({
               const vrDt = row.VR_DATE ?? row.vr_date;
               const vDt = row.V_DATE ?? row.v_date;
               const cl = parseFloat(row.CL_BALANCE ?? row.cl_balance ?? 0) || 0;
+              const lineDays = billLedgerLineDays(row, billLinesByKey.get(billKeyOf(row)) || [row], asOfDate);
+              const lineIntDays = billLedgerInterest ? billLedgerInterestDays(row) : null;
               const vrType = row.VR_TYPE ?? row.vr_type;
               const vrNo = row.VR_NO ?? row.vr_no;
               const vrUpper = vrType ? String(vrType).toUpperCase() : '';
@@ -926,11 +957,11 @@ export default function ReportTable({
                   <td className="text-right col-bill-ledger-amt" style={{ fontWeight: 700, color: '#2c7a7b' }}>
                     {fmtAlways(cl)}
                   </td>
+                  <td className="text-right col-bill-ledger-int-days">
+                    {daysCell(lineDays, lineIntDays)}
+                  </td>
                   {billLedgerInterest ? (
                     <>
-                      <td className="text-right col-bill-ledger-int-days" style={{ opacity: 0.65 }}>
-                        —
-                      </td>
                       <td className="text-right col-bill-ledger-int-amt" style={{ opacity: 0.65 }}>
                         —
                       </td>
@@ -960,11 +991,11 @@ export default function ReportTable({
               <td className="text-right col-bill-ledger-amt">
                 <strong>{fmtAlways(sumCurrent)}</strong>
               </td>
+              <td className="text-right col-bill-ledger-int-days">
+                <strong>—</strong>
+              </td>
               {billLedgerInterest ? (
                 <>
-                  <td className="text-right col-bill-ledger-int-days">
-                    <strong>—</strong>
-                  </td>
                   <td className="text-right bill-ledger-interest-amt col-bill-ledger-int-amt">
                     <strong>{fmtAlways(sumInterest)}</strong>
                   </td>

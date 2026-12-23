@@ -88,13 +88,17 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
   const openedFromOverdue =
     formData.customerLedgerDrilldown?.returnReport === 'overdue-customers' ||
     formData.customerLedgerDrilldown?.returnSlide === 34;
+  const openedFromMonthSales =
+    formData.customerLedgerDrilldown?.returnReport === 'month-wise-sales-collection' ||
+    formData.customerLedgerDrilldown?.returnSlide === 118;
+  const openedFromDrilldown = openedFromOverdue || openedFromMonthSales;
 
   const handleReportBack = () => {
     if (showVoucher) {
       setShowVoucher(false);
       return;
     }
-    if (openedFromOverdue) {
+    if (openedFromDrilldown) {
       onPrev?.();
       return;
     }
@@ -346,14 +350,18 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
 
     const code = String(d.code).trim();
     const asOf = d.asOfDate ? toInputDateString(d.asOfDate) : toInputDateString(new Date());
+    const billStartYmd = d.billStart ? toInputDateString(d.billStart) : DEFAULT_HISTORY_START_DATE;
+    const billEndYmd = d.billEnd ? toInputDateString(d.billEnd) : asOf;
+    const payEndYmd = d.payEndDate ? toInputDateString(d.payEndDate) : asOf;
+    const mcoMode = String(d.mco || (openedFromOverdue ? 'O' : 'A')).toUpperCase() === 'O' ? 'O' : 'A';
     setSelectedCode(code);
     setPartySearch('');
-    setMco('O');
-    setBillStart(DEFAULT_HISTORY_START_DATE);
-    if (asOf) {
-      setBillEnd(asOf);
-      setPayEndDate(asOf);
-      setInterestAsOf(asOf);
+    setMco(mcoMode);
+    setBillStart(billStartYmd);
+    if (billEndYmd) setBillEnd(billEndYmd);
+    if (payEndYmd) {
+      setPayEndDate(payEndYmd);
+      setInterestAsOf(payEndYmd);
     }
 
     let cancelled = false;
@@ -363,11 +371,11 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
         if (!cancelled) {
           await runBillLedgerQuery({
             code,
-            billStart: DEFAULT_HISTORY_START_DATE,
-            billEnd: asOf,
-            payEndDate: asOf,
-            mco: 'O',
-            interestAsOf: asOf,
+            billStart: billStartYmd,
+            billEnd: billEndYmd,
+            payEndDate: payEndYmd,
+            mco: mcoMode,
+            interestAsOf: payEndYmd,
           });
         }
       } catch (error) {
@@ -379,7 +387,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
     return () => {
       cancelled = true;
     };
-  }, [formData.customerLedgerDrilldown, isSupplierLedger]);
+  }, [formData.customerLedgerDrilldown, isSupplierLedger, openedFromOverdue]);
 
   const pdfMeta = {
     companyName: compName,
@@ -396,6 +404,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
       requireInterest === 'Y' ? toDisplayDate(interestAsOf || payEndDate) : '',
     billLedgerTitle: ledgerTitle,
     billLedgerKind: ledgerKind,
+    billLedgerAsOfDate: payEndDate,
   };
 
   const downloadPDF = () =>
@@ -504,6 +513,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
               billLedgerPartyName: selectedPartyRow?.NAME ?? selectedPartyRow?.name ?? '',
               billLedgerPartyCity: selectedPartyRow?.CITY ?? selectedPartyRow?.city ?? '',
               billLedgerPartyTel: selectedPartyRow?.TEL_NO_O ?? selectedPartyRow?.tel_no_o ?? '',
+              billLedgerAsOfDate: payEndDate,
             }}
           />
         </div>

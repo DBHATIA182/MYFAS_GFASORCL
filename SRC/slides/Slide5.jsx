@@ -414,7 +414,7 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
 
   const ledgerPdfMeta = () => {
     const account = findAccountByCode(accounts, selectedAccount);
-    return buildLedgerStatementPdfMetadata({
+    const meta = buildLedgerStatementPdfMetadata({
       formData,
       compLedgerHeader,
       account,
@@ -424,6 +424,16 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
         ? `Dr ${toDisplayDate(startDate)} – ${toDisplayDate(endDate)} · Cr ${toDisplayDate(crStartDate)} – ${toDisplayDate(crEndDate)}`
         : `${toDisplayDate(startDate)} – ${toDisplayDate(endDate)}`,
     });
+    if (!isLedgerInterest) return meta;
+    return {
+      ...meta,
+      includeInterest: true,
+      ledgerBannerTitle: 'LEDGER WITH INTEREST',
+      interestDateLabel: toDisplayDate(interestCalcDate),
+      interestRate: String(interestRate).trim() || '0',
+      graceDrDays: String(graceDrDays).trim() || '0',
+      graceCrDays: String(graceCrDays).trim() || '0',
+    };
   };
 
   const downloadPDF = async () => {
@@ -537,8 +547,8 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
       <>
         {isDesktopLedgerView ? (
           <LedgerExportMenu
-            showPdf={!isLedgerInterest}
-            showWhatsApp={!isLedgerInterest}
+            showPdf
+            showWhatsApp
             printDisabled={!reportData.length}
             onPdf={handleLedgerExportPdf}
             onWhatsApp={handleLedgerExportWhatsApp}
@@ -678,17 +688,15 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
               >
                 <span aria-hidden="true">←</span>
               </button>
-              {!isLedgerInterest ? (
-                <button
-                  type="button"
-                  className="fas-tb-export-icon btn btn-export"
-                  aria-label="PDF"
-                  title="PDF"
-                  onClick={handleLedgerExportPdf}
-                >
-                  <span aria-hidden="true">📄</span>
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="fas-tb-export-icon btn btn-export"
+                aria-label="PDF"
+                title="PDF"
+                onClick={handleLedgerExportPdf}
+              >
+                <span aria-hidden="true">📄</span>
+              </button>
               <button
                 type="button"
                 className="fas-tb-export-icon btn btn-excel"
@@ -698,17 +706,15 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
               >
                 <span aria-hidden="true">📊</span>
               </button>
-              {!isLedgerInterest ? (
-                <button
-                  type="button"
-                  className="fas-tb-export-icon btn btn-whatsapp"
-                  aria-label="WhatsApp"
-                  title="WhatsApp"
-                  onClick={handleLedgerExportWhatsApp}
-                >
-                  <span aria-hidden="true">💬</span>
-                </button>
-              ) : null}
+              <button
+                type="button"
+                className="fas-tb-export-icon btn btn-whatsapp"
+                aria-label="WhatsApp"
+                title="WhatsApp"
+                onClick={handleLedgerExportWhatsApp}
+              >
+                <span aria-hidden="true">💬</span>
+              </button>
             </div>
           )
         }

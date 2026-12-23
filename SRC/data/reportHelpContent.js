@@ -182,6 +182,7 @@ export const REPORT_HELP = {
         'Set interest rate, grace days, and interest calculation date on the form.',
         'Dr/Cr interest columns appear on the ledger grid.',
         'Click rows for voucher detail like standard ledger.',
+        'Pdf, Excel, Print, and WhatsApp are on the ⋮ menu on desktop and laptop.',
       ]),
     ],
   },
@@ -193,6 +194,7 @@ export const REPORT_HELP = {
       section('Use', [
         'Filter by customer, dates, and options on the form.',
         'Click a bill row where enabled → bill ledger / voucher / sale bill flows.',
+        'Days on a pending bill run from the bill date to the payment cut-off. On a cleared bill they run from the bill date to the payment date. A payment line on a cleared bill shows the days taken to receive that payment. When interest is charged, interest days also show.',
         'Export from toolbar when the report is shown.',
       ]),
     ],
@@ -218,6 +220,27 @@ export const REPORT_HELP = {
         'Lists customers (schedule 8.x) where at least one bill is overdue beyond the minimum days.',
         'Change as-of date, minimum days, or minimum overdue amount, then Refresh.',
         'Tap a customer row to open Customer Ledger; use Back to return to this list.',
+      ]),
+    ],
+  },
+
+  'month-wise-sales-collection': {
+    title: 'Month Wise Sales Collection',
+    summary: 'Month-wise sales, payments received against those months, balance, and collection-day status from BILLS.',
+    sections: [
+      section('Figures', [
+        'Sales Amount is SL/SE debit minus CN credit for bills whose bill date falls in that month.',
+        'Bills are grouped by party, bill date, bill number, and bill type.',
+        'Total Pmt Recvd is CV/BV/JV (credit − debit) against those same bills, using payment voucher date.',
+        'Balance is Sales Amount minus Total Pmt Recvd.',
+        'Pmt Recvd Status splits each receipt by days from bill date to payment date: 0-15, 16-30, 31-60, 61-90, and 91 and above.',
+      ]),
+      section('Use', [
+        'From and To dates choose the sale months. Payment as-of includes receipts up to that date, including later months.',
+        'Party code is optional. Leave it blank for all parties, then Refresh.',
+        'Tap a month to see every party of that month with party-wise sales, collection, balance, and day buckets.',
+        'Tap a party to open that party bill-wise ledger for the month. Back returns to the party list, then to the month list.',
+        'Pdf, Excel, and WhatsApp are on the ⋮ menu after the report loads.',
       ]),
     ],
   },
@@ -1742,6 +1765,7 @@ const PDF_ORDER = [
   'customer-ledger',
   'sale-chart',
   'overdue-customers',
+  'month-wise-sales-collection',
   'supplier-ledger',
   'broker-os',
   'ageing',

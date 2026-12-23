@@ -1,5 +1,6 @@
 import React from 'react';
 import VoucherDmyDateInput from './VoucherDmyDateInput';
+import { PartyEditButton } from './MasterPartyCreateModal';
 import { addDaysToYmd } from '../utils/dateFormat';
 
 function HelpBtn({ onClick, title = 'Search help (F1)' }) {
@@ -39,6 +40,7 @@ export default function SaleBillHeaderPanel({
   onAskInvoice,
   resolveBroker,
   resolveDelv,
+  onEditAccount,
   openHelp,
   onBillNoChange,
   onBillNoKeyDown,
@@ -175,6 +177,12 @@ export default function SaleBillHeaderPanel({
       <div className="pb-mock-header__row pb-mock-header__row--r2">
         <Cell label="Party">
           <span className="pb-mock-inline">
+            {header.code ? (
+              <PartyEditButton
+                onClick={() => onEditAccount?.('party', header.code)}
+                title="Edit party account"
+              />
+            ) : null}
             <input
               className="form-input pb-mock-inp"
               value={header.code}
@@ -321,6 +329,12 @@ export default function SaleBillHeaderPanel({
       <div className="pb-mock-header__row pb-mock-header__row--r3">
         <Cell label="Broker">
           <span className="pb-mock-inline">
+            {header.b_code ? (
+              <PartyEditButton
+                onClick={() => onEditAccount?.('broker', header.b_code)}
+                title="Edit broker account"
+              />
+            ) : null}
             <input
               className="form-input pb-mock-inp"
               value={header.b_code}
@@ -341,6 +355,12 @@ export default function SaleBillHeaderPanel({
         </Cell>
         <Cell label="Delv">
           <span className="pb-mock-inline">
+            {header.delv_code || header.code ? (
+              <PartyEditButton
+                onClick={() => onEditAccount?.('delv', header.delv_code || header.code)}
+                title="Edit shipped-to account"
+              />
+            ) : null}
             <input
               className="form-input pb-mock-inp"
               value={header.delv_code}

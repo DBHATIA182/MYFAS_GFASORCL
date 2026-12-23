@@ -50,6 +50,12 @@ export const REPORT_MENU = [
         shortTitle: 'Overdue Customer',
         description: 'Customers with bills pending over 30 days',
       },
+      {
+        id: 'month-wise-sales-collection',
+        title: 'Month Wise Sales Collection',
+        shortTitle: 'Month Sales Coll.',
+        description: 'Month sales, receipts, balance and collection days',
+      },
       { id: 'supplier-ledger', title: 'Supplier Ledger', shortTitle: 'Supplier Ledger', description: 'Supplier bills' },
       { id: 'broker-os', title: 'Broker OS', shortTitle: 'Broker OS', description: 'Broker outstanding' },
       { id: 'ageing', title: 'Ageing Report', shortTitle: 'Ageing', description: 'Outstanding by days' },

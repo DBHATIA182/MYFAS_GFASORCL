@@ -6,6 +6,29 @@ function formatAmtPdf(n) {
   return v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function formatLedgerDaysPdf(val) {
+  const num = parseFloat(val);
+  if (!Number.isFinite(num)) return '0';
+  return Math.max(0, Math.trunc(num)).toLocaleString('en-IN');
+}
+
+function ledgerInterestDaysPdf(row) {
+  const drAmt = parseFloat(row.DR_AMT ?? row.dr_amt ?? 0) || 0;
+  const crAmt = parseFloat(row.CR_AMT ?? row.cr_amt ?? 0) || 0;
+  if (drAmt > 0) return formatLedgerDaysPdf(row.DR_DAYS ?? row.dr_days);
+  if (crAmt > 0) return formatLedgerDaysPdf(row.CR_DAYS ?? row.cr_days);
+  return '—';
+}
+
+function ledgerInterestNote(metadata) {
+  if (!metadata?.includeInterest) return '';
+  const date = String(metadata.interestDateLabel ?? '').trim();
+  const rate = String(metadata.interestRate ?? '').trim() || '0';
+  const graceDr = String(metadata.graceDrDays ?? '').trim() || '0';
+  const graceCr = String(metadata.graceCrDays ?? '').trim() || '0';
+  return `Interest date ${date || '—'} · Rate ${rate}% · Grace DR ${graceDr} · Grace CR ${graceCr}`;
+}
+
 function createJsPdfA4Portrait() {
   return new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
 }
@@ -47,7 +70,10 @@ function pdfColLayout(cols, lm) {
 /** Ledger PDF via jsPDF (reliable on mobile; html2pdf often renders blank pages). */
 export function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
   const rows = Array.isArray(data) ? data : [];
-  const doc = pdfOpts.doc || createJsPdfA4Portrait();
+  const includeInterest = !!metadata?.includeInterest;
+  const doc =
+    pdfOpts.doc ||
+    (includeInterest ? new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' }) : createJsPdfA4Portrait());
   if (pdfOpts.doc) doc.addPage();
   const { pw, ph, lm, contentW } = pdfPageLayout(doc);
   const MIN_ROW_H = 5.8;
@@ -64,17 +90,32 @@ export function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
   const BORDER = [180, 192, 214];
 
   const cols = scalePdfCols(
-    [
-      { label: 'Vr dt', w: 17 },
-      { label: 'Val dt', w: 17 },
-      { label: 'No', w: 11 },
-      { label: 'Vr', w: 9 },
-      { label: 'Ty', w: 8 },
-      { label: 'Detail', w: 58 },
-      { label: 'Dr', w: 22, right: true, debit: true },
-      { label: 'Cr', w: 22, right: true, credit: true },
-      { label: 'Balance', w: 24, right: true },
-    ],
+    includeInterest
+      ? [
+          { label: 'Vr dt', w: 18 },
+          { label: 'Val dt', w: 18 },
+          { label: 'No', w: 12 },
+          { label: 'Vr', w: 10 },
+          { label: 'Ty', w: 8 },
+          { label: 'Detail', w: 62 },
+          { label: 'Dr', w: 24, right: true, debit: true },
+          { label: 'Cr', w: 24, right: true, credit: true },
+          { label: 'Balance', w: 26, right: true },
+          { label: 'Days', w: 12, right: true },
+          { label: 'Dr.Int', w: 22, right: true, debit: true },
+          { label: 'Cr.Int', w: 22, right: true, credit: true },
+        ]
+      : [
+          { label: 'Vr dt', w: 17 },
+          { label: 'Val dt', w: 17 },
+          { label: 'No', w: 11 },
+          { label: 'Vr', w: 9 },
+          { label: 'Ty', w: 8 },
+          { label: 'Detail', w: 58 },
+          { label: 'Dr', w: 22, right: true, debit: true },
+          { label: 'Cr', w: 22, right: true, credit: true },
+          { label: 'Balance', w: 24, right: true },
+        ],
     contentW
   );
   const { xAt, tableW } = pdfColLayout(cols, lm);
@@ -96,7 +137,12 @@ export function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(15);
-  doc.text(String(metadata?.ledgerBannerTitle || 'LEDGER ACCOUNT'), lm + contentW / 2, y + 6.5, { align: 'center' });
+  doc.text(
+    String(metadata?.ledgerBannerTitle || (includeInterest ? 'LEDGER WITH INTEREST' : 'LEDGER ACCOUNT')),
+    lm + contentW / 2,
+    y + 6.5,
+    { align: 'center' }
+  );
   y += 12;
 
   const panelH = 20;
@@ -126,6 +172,13 @@ export function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
   doc.setTextColor(90, 106, 138);
   doc.text(`${metadata?.year || ''}   ${metadata?.endDate || ''}`, lm + 2, y + 19.5, { maxWidth: tableW - 4 });
   y += panelH + 2;
+  if (includeInterest) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7);
+    doc.setTextColor(90, 106, 138);
+    doc.text(ledgerInterestNote(metadata), lm + 2, y + 3, { maxWidth: tableW - 4 });
+    y += 5;
+  }
 
   let opening = 0;
   let sumDr = 0;
@@ -260,26 +313,33 @@ export function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
 
   let gDr = 0;
   let gCr = 0;
+  let gDrInt = 0;
+  let gCrInt = 0;
 
   rows.forEach((row) => {
     const dr = parseFloat(row.DR_AMT ?? row.dr_amt) || 0;
     const cr = parseFloat(row.CR_AMT ?? row.cr_amt) || 0;
+    const drInt = parseFloat(row.DR_INTEREST ?? row.dr_interest) || 0;
+    const crInt = parseFloat(row.CR_INTEREST ?? row.cr_interest) || 0;
     gDr += dr;
     gCr += cr;
-    writeCells(
-      [
-        formatLedgerDateDisplay(row.VR_DATE ?? row.vr_date),
-        formatLedgerDateDisplay(row.V_DATE ?? row.v_date) || '—',
-        String(row.VR_NO ?? row.vr_no ?? '—'),
-        String(row.VR_TYPE ?? row.vr_type ?? ''),
-        String(row.TYPE ?? row.type ?? '—'),
-        String(row.DETAIL ?? row.detail ?? ''),
-        formatAmtPdf(dr),
-        formatAmtPdf(cr),
-        formatAmtPdf(row.CL_BALANCE ?? row.cl_balance ?? row.RUN_BAL ?? row.run_bal),
-      ],
-      'stripe'
-    );
+    gDrInt += drInt;
+    gCrInt += crInt;
+    const cells = [
+      formatLedgerDateDisplay(row.VR_DATE ?? row.vr_date),
+      formatLedgerDateDisplay(row.V_DATE ?? row.v_date) || '—',
+      String(row.VR_NO ?? row.vr_no ?? '—'),
+      String(row.VR_TYPE ?? row.vr_type ?? ''),
+      String(row.TYPE ?? row.type ?? '—'),
+      String(row.DETAIL ?? row.detail ?? ''),
+      formatAmtPdf(dr),
+      formatAmtPdf(cr),
+      formatAmtPdf(row.CL_BALANCE ?? row.cl_balance ?? row.RUN_BAL ?? row.run_bal),
+    ];
+    if (includeInterest) {
+      cells.push(ledgerInterestDaysPdf(row), formatAmtPdf(drInt), formatAmtPdf(crInt));
+    }
+    writeCells(cells, 'stripe');
   });
 
   const last = rows[rows.length - 1];
@@ -287,10 +347,12 @@ export function buildLedgerJsPdfBlob(data, metadata, pdfOpts = {}) {
     ? parseFloat(last.CL_BALANCE ?? last.cl_balance ?? last.RUN_BAL ?? last.run_bal) || 0
     : 0;
 
-  writeCells(
-    ['', '', '', '', '', 'GRAND TOTAL', formatAmtPdf(gDr), formatAmtPdf(gCr), formatAmtPdf(closing)],
-    'grand'
-  );
+  const grandCells = ['', '', '', '', '', 'GRAND TOTAL', formatAmtPdf(gDr), formatAmtPdf(gCr), formatAmtPdf(closing)];
+  if (includeInterest) grandCells.push('—', formatAmtPdf(gDrInt), formatAmtPdf(gCrInt));
+  writeCells(grandCells, 'grand');
+  if (includeInterest) {
+    writeCells(['', '', '', '', '', '', '', '', 'NET INTEREST', '', formatAmtPdf(gDrInt - gCrInt), '—'], 'grand');
+  }
 
   if (!pdfOpts.deferPageNumbers) {
     const pageCount = doc.getNumberOfPages();

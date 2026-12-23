@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import VoucherAccountHelpModal from './VoucherAccountHelpModal';
+import MasterPartyCreateModal, { fetchMasterAccountRow } from './MasterPartyCreateModal';
 import VoucherGridHelpModal from './VoucherGridHelpModal';
 import VoucherItemHelpModal from './VoucherItemHelpModal';
 import ModuleRightsPanel from './ModuleRightsPanel';
@@ -302,6 +303,8 @@ export default function PurchaseBillEntryForm({
   const [godowns, setGodowns] = useState([]);
   const [pbPerms, setPbPerms] = useState(null);
   const [partyPerms, setPartyPerms] = useState(null);
+  const [masterPartyEditRow, setMasterPartyEditRow] = useState(null);
+  const [masterPartyEditTarget, setMasterPartyEditTarget] = useState('');
   const [permLoading, setPermLoading] = useState(true);
   const [permErr, setPermErr] = useState('');
 
@@ -1251,6 +1254,62 @@ export default function PurchaseBillEntryForm({
     [brokers]
   );
 
+  const tryOpenEditAccount = useCallback(
+    async (target, accountCode) => {
+      const pc = String(accountCode ?? '').trim();
+      if (!pc) return;
+      if (!partyPerms?.canOpen) {
+        alert('Access Denied');
+        return;
+      }
+      if (!partyPerms?.canEdit) {
+        alert('You Can Not Edit');
+        return;
+      }
+      try {
+        const editRow = await fetchMasterAccountRow(apiBase, { compCode, compUid, code: pc });
+        setMasterPartyEditRow(editRow);
+        setMasterPartyEditTarget(target);
+      } catch (e) {
+        alert(e?.response?.data?.error || e.message || 'Could not open account');
+      }
+    },
+    [apiBase, compCode, compUid, partyPerms]
+  );
+
+  const handleMasterPartyUpdated = useCallback(
+    (row) => {
+      const target = masterPartyEditTarget;
+      setMasterPartyEditRow(null);
+      setMasterPartyEditTarget('');
+      const code = String(row.CODE ?? row.code ?? '').trim();
+      const name = String(row.NAME ?? row.name ?? '').trim();
+      const city = String(row.CITY ?? row.city ?? '').trim();
+      const gst = String(row.GST_NO ?? row.gst_no ?? '').trim();
+      const pan = String(row.PAN ?? row.pan ?? '').trim();
+      const entry = { CODE: code, NAME: name, CITY: city, GST_NO: gst, PAN: pan };
+      const upsert = (list) => {
+        const idx = list.findIndex((a) => String(a.CODE ?? a.code ?? '').trim() === code);
+        if (idx < 0) return [...list, entry];
+        const next = [...list];
+        next[idx] = { ...next[idx], ...entry };
+        return next;
+      };
+      if (target === 'broker') {
+        setBrokers((prev) => upsert(prev));
+        setHeader((h) => (String(h.b_code ?? '').trim() === code ? { ...h, bk_name: name } : h));
+        return;
+      }
+      setPurAccounts((prev) => upsert(prev));
+      setHeader((h) =>
+        String(h.code ?? '').trim() === code
+          ? { ...h, party_name: name, party_city: city, gst_no: gst, pan }
+          : h
+      );
+    },
+    [masterPartyEditTarget]
+  );
+
   const openPoHelp = useCallback(
     async (lineKey) => {
       helpReturnFocusRef.current = `ln-${lineKey}-po`;
@@ -1722,6 +1781,7 @@ export default function PurchaseBillEntryForm({
           setHeader={setHeader}
           resolveParty={resolveParty}
           resolveBroker={resolveBroker}
+          onEditAccount={(target, code) => void tryOpenEditAccount(target, code)}
           setHelpField={setHelpField}
           openHelp={openHelp}
           openGodownHelp={openGodownHelp}
@@ -1958,6 +2018,22 @@ export default function PurchaseBillEntryForm({
         rDate={header.r_date}
         rNo={header.r_no}
         onClose={() => setPostingOpen(false)}
+      />
+      <MasterPartyCreateModal
+        open={masterPartyEditRow != null}
+        onClose={() => {
+          setMasterPartyEditRow(null);
+          setMasterPartyEditTarget('');
+        }}
+        apiBase={apiBase}
+        compCode={compCode}
+        compUid={compUid}
+        compYear={Number(compYear) || 0}
+        userName={userName}
+        defaultSchedule={masterPartyEditRow?.SCHEDULE ?? masterPartyEditRow?.schedule}
+        lockSchedule={false}
+        editRow={masterPartyEditRow}
+        onUpdated={handleMasterPartyUpdated}
       />
     </div>
   );

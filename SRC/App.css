@@ -2060,6 +2060,15 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.bill-ledger-int-days {
+  display: block;
+  margin-top: 0.08rem;
+  color: #c2410c;
+  font-size: 0.68rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .report-table--broker-os {
   min-width: 1220px;
 }
@@ -9046,6 +9055,23 @@ body.force-desktop-view .app--desktop {
   line-height: 1;
   font-weight: 700;
   border-radius: 6px;
+}
+
+.btn-master-party-edit {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.pb-mock-inline .btn-master-party-edit {
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0 0.28rem;
+  font-size: 0.85rem;
+  line-height: 1.5rem;
+  border-radius: 0;
+  border: 1px solid #808080;
+  background: #d4d0c8;
+  color: #000;
 }
 
 .dc-header-k-with-add {

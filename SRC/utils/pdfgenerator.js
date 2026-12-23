@@ -8,6 +8,11 @@ import { buildSaleListDisplayRows, saleListMeas } from './saleListDisplay';
 import { rupeesToWords } from './rupeesInWords';
 import { rowFieldCI, rowFieldAny } from './rowFieldCI';
 import { ageingCurBalDisplay } from './ageingDisplay';
+import {
+  billLedgerDisplayDays,
+  billLedgerInterestDays,
+  billLedgerLineDays,
+} from './billLedgerDetail';
 import { buildLedgerJsPdfBlob, assertLedgerPdfBlob } from './ledgerJsPdf';
 import { sortTrialBalanceRows, trialBalanceRowKind, trialBalanceRowLabel, findTrialGrandRow } from './trialBalanceSort';
 import {
@@ -95,6 +100,29 @@ function formatAmtPdf(n, decimals = 2) {
   const v = parseFloat(n) || 0;
   const dec = Number.isFinite(decimals) ? decimals : 2;
   return v.toLocaleString('en-IN', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+
+function formatLedgerDaysPdf(val) {
+  const num = parseFloat(val);
+  if (!Number.isFinite(num)) return '0';
+  return Math.max(0, Math.trunc(num)).toLocaleString('en-IN');
+}
+
+function ledgerInterestDaysPdf(row) {
+  const drAmt = parseFloat(row.DR_AMT ?? row.dr_amt ?? 0) || 0;
+  const crAmt = parseFloat(row.CR_AMT ?? row.cr_amt ?? 0) || 0;
+  if (drAmt > 0) return formatLedgerDaysPdf(row.DR_DAYS ?? row.dr_days);
+  if (crAmt > 0) return formatLedgerDaysPdf(row.CR_DAYS ?? row.cr_days);
+  return '—';
+}
+
+function ledgerInterestNote(metadata) {
+  if (!metadata?.includeInterest) return '';
+  const date = String(metadata.interestDateLabel ?? '').trim();
+  const rate = String(metadata.interestRate ?? '').trim() || '0';
+  const graceDr = String(metadata.graceDrDays ?? '').trim() || '0';
+  const graceCr = String(metadata.graceCrDays ?? '').trim() || '0';
+  return `Interest date ${date || '—'} · Rate ${rate}% · Grace DR ${graceDr} · Grace CR ${graceCr}`;
 }
 
 function formatQtyPdf(n) {
@@ -830,22 +858,28 @@ function buildLedgerPdfTableSection(rows, metadata, { includeAccountBlock = true
     12,
     ...data.map((r) => String(r.DETAIL ?? r.detail ?? '').replace(/\s+/g, ' ').trim().length)
   );
+  const includeInterest = !!metadata?.includeInterest;
   let amountColW = maxAmtChars >= 14 ? 11.5 : maxAmtChars >= 12 ? 11 : 10.5;
-  const vrDateW = 7;
-  const valueDateW = 7;
-  const vrNoW = 5;
-  const vrTypeW = 4.5;
-  const typeW = 4.5;
-  const fixedW = vrDateW + valueDateW + vrNoW + vrTypeW + typeW;
-  let detailW = clamp(31 + Math.floor((maxDetailChars - 20) / 6), 31, 42);
+  const vrDateW = includeInterest ? 6.2 : 7;
+  const valueDateW = includeInterest ? 6.2 : 7;
+  const vrNoW = includeInterest ? 4.4 : 5;
+  const vrTypeW = includeInterest ? 4 : 4.5;
+  const typeW = includeInterest ? 3.8 : 4.5;
+  const daysW = includeInterest ? 4.2 : 0;
+  const intColW = includeInterest ? 7.2 : 0;
+  const fixedW = vrDateW + valueDateW + vrNoW + vrTypeW + typeW + daysW + intColW * 2;
+  let detailW = includeInterest
+    ? clamp(18 + Math.floor((maxDetailChars - 20) / 8), 16, 24)
+    : clamp(31 + Math.floor((maxDetailChars - 20) / 6), 31, 42);
+  if (includeInterest) amountColW = Math.min(amountColW, 8.4);
   let total = fixedW + detailW + amountColW * 3;
   if (total > 100) {
     const overflow = total - 100;
-    amountColW = clamp(amountColW - overflow / 3, 9.6, 12);
+    amountColW = clamp(amountColW - overflow / 3, includeInterest ? 7.2 : 9.6, 12);
     total = fixedW + detailW + amountColW * 3;
   }
   if (total < 100) {
-    detailW = clamp(detailW + (100 - total), 31, 44);
+    detailW = clamp(detailW + (100 - total), includeInterest ? 16 : 31, includeInterest ? 28 : 44);
   }
   const ledgerColgroup = `
         <colgroup>
@@ -858,9 +892,14 @@ function buildLedgerPdfTableSection(rows, metadata, { includeAccountBlock = true
           <col style="width:${amountColW.toFixed(2)}%" />
           <col style="width:${amountColW.toFixed(2)}%" />
           <col style="width:${amountColW.toFixed(2)}%" />
+          ${includeInterest ? `<col style="width:${daysW.toFixed(2)}%" />` : ''}
+          ${includeInterest ? `<col style="width:${intColW.toFixed(2)}%" />` : ''}
+          ${includeInterest ? `<col style="width:${intColW.toFixed(2)}%" />` : ''}
         </colgroup>`;
 
   let bodyRows = '';
+  let sumDrInt = 0;
+  let sumCrInt = 0;
   data.forEach((row) => {
     const vrType = row.VR_TYPE ?? row.vr_type ?? '';
     const opClass = vrType === 'OP' ? ' op-row' : '';
@@ -873,6 +912,12 @@ function buildLedgerPdfTableSection(rows, metadata, { includeAccountBlock = true
     const clBal = row.CL_BALANCE ?? row.cl_balance ?? row.RUN_BAL ?? row.run_bal;
     const clNum = parseFloat(clBal) || 0;
     const clCls = clNum < 0 ? 'ledger-cl-bal-neg' : 'ledger-cl-bal-pos';
+    const drInt = parseFloat(row.DR_INTEREST ?? row.dr_interest ?? 0) || 0;
+    const crInt = parseFloat(row.CR_INTEREST ?? row.cr_interest ?? 0) || 0;
+    if (includeInterest) {
+      sumDrInt += drInt;
+      sumCrInt += crInt;
+    }
     bodyRows += `
             <tr class="${opClass.trim()}">
               <td class="col-date col-ledger-vr-date">${d}</td>
@@ -884,6 +929,9 @@ function buildLedgerPdfTableSection(rows, metadata, { includeAccountBlock = true
               <td class="amount ledger-amt-col">${formatAmtPdf(row.DR_AMT ?? row.dr_amt)}</td>
               <td class="amount ledger-amt-col">${formatAmtPdf(row.CR_AMT ?? row.cr_amt)}</td>
               <td class="amount ledger-amt-col ${clCls}">${formatAmtPdf(clBal)}</td>
+              ${includeInterest ? `<td class="amount ledger-amt-col">${escHtml(ledgerInterestDaysPdf(row))}</td>` : ''}
+              ${includeInterest ? `<td class="amount ledger-amt-col">${formatAmtPdf(drInt)}</td>` : ''}
+              ${includeInterest ? `<td class="amount ledger-amt-col">${formatAmtPdf(crInt)}</td>` : ''}
             </tr>`;
   });
 
@@ -902,6 +950,9 @@ function buildLedgerPdfTableSection(rows, metadata, { includeAccountBlock = true
             <th class="amount ledger-amt-col">Dr.Amount</th>
             <th class="amount ledger-amt-col">Cr.Amount</th>
             <th class="amount ledger-amt-col">Cl.Balance</th>
+            ${includeInterest ? '<th class="amount ledger-amt-col">Days</th>' : ''}
+            ${includeInterest ? '<th class="amount ledger-amt-col">Dr.Int</th>' : ''}
+            ${includeInterest ? '<th class="amount ledger-amt-col">Cr.Int</th>' : ''}
           </tr>
         </thead>
         <tbody>
@@ -911,7 +962,19 @@ function buildLedgerPdfTableSection(rows, metadata, { includeAccountBlock = true
             <td class="amount ledger-amt-col">${formatAmtPdf(sumDr)}</td>
             <td class="amount ledger-amt-col">${formatAmtPdf(sumCr)}</td>
             <td class="amount ledger-amt-col ${closingBal < 0 ? 'ledger-cl-bal-neg' : ''}">${formatAmtPdf(closingBal)}</td>
+            ${includeInterest ? '<td class="amount ledger-amt-col">—</td>' : ''}
+            ${includeInterest ? `<td class="amount ledger-amt-col">${formatAmtPdf(sumDrInt)}</td>` : ''}
+            ${includeInterest ? `<td class="amount ledger-amt-col">${formatAmtPdf(sumCrInt)}</td>` : ''}
           </tr>
+          ${
+            includeInterest
+              ? `<tr class="report-grand-total">
+            <td colspan="10" class="lbl-total">NET INTEREST</td>
+            <td class="amount ledger-amt-col">${formatAmtPdf(sumDrInt - sumCrInt)}</td>
+            <td class="amount ledger-amt-col">—</td>
+          </tr>`
+              : ''
+          }
         </tbody>
       </table>
       <div class="report-foot">
@@ -949,12 +1012,13 @@ function buildLedgerReportHtml(data, metadata) {
       <style>${PDF_REPORT_STYLES}</style>
       <div class="report-topbar">
         <div class="kicker">ACCOUNTING REPORT</div>
-        <h1>LEDGER ACCOUNT STATEMENT</h1>
+        <h1>${metadata?.includeInterest ? 'LEDGER WITH INTEREST' : 'LEDGER ACCOUNT STATEMENT'}</h1>
         ${companyBlock}
         <table class="report-grid">
           <tr><td class="lbl">Financial year</td><td class="val">${year}</td><td class="lbl">Account code</td><td class="val">${accCode}</td></tr>
         </table>
         <div class="report-period"><strong>Period: ${period}</strong> &nbsp;|&nbsp; <strong>Generated:</strong> ${generated}</div>
+        ${metadata?.includeInterest ? `<div class="report-period">${escHtml(ledgerInterestNote(metadata))}</div>` : ''}
       </div>
       ${tableSection}
     </div>
@@ -1443,6 +1507,7 @@ function buildBillLedgerReportHtml(data, metadata) {
   let sumCurrent = 0;
   let sumInterest = 0;
   let sumClosePlusInt = 0;
+  const asOfDate = metadata.billLedgerAsOfDate || metadata.payEndDate || '';
 
   const company = escHtml(metadata.companyName);
   const year = escHtml(metadata.year);
@@ -1467,11 +1532,22 @@ function buildBillLedgerReportHtml(data, metadata) {
     return `${billDt}__${billNo}__${bType}`;
   };
 
-  const intHead = useInt
-    ? '<th class="amount col-bill-ledger-int-days no-upper" title="Interest days">Days</th><th class="amount col-bill-ledger-int-amt no-upper">Int</th><th class="amount col-bill-ledger-int-close no-upper" title="Closing + interest">Cl+int</th>'
-    : '';
+  const billLinesByKey = new Map();
+  rows.forEach((row) => {
+    const key = billKeyOf(row);
+    if (!billLinesByKey.has(key)) billLinesByKey.set(key, []);
+    billLinesByKey.get(key).push(row);
+  });
+  const daysText = (days) => (days == null || days === '' ? '—' : escHtml(String(days)));
+  const daysHtml = (days, intDays) =>
+    `${daysText(days)}${intDays != null ? `<br><span>Int ${escHtml(String(intDays))}</span>` : ''}`;
+  const intHead =
+    '<th class="amount col-bill-ledger-int-days no-upper" title="Pending days to the payment cut-off, or days taken to receive payment when the bill is cleared">Days</th>' +
+    (useInt
+      ? '<th class="amount col-bill-ledger-int-amt no-upper">Int</th><th class="amount col-bill-ledger-int-close no-upper" title="Closing + interest">Cl+int</th>'
+      : '');
   const intBlank = useInt
-    ? '<td class="amount col-bill-ledger-int-days" style="opacity:.65">—</td><td class="amount col-bill-ledger-int-amt" style="opacity:.65">—</td><td class="amount col-bill-ledger-int-close" style="opacity:.65">—</td>'
+    ? '<td class="amount col-bill-ledger-int-amt" style="opacity:.65">—</td><td class="amount col-bill-ledger-int-close" style="opacity:.65">—</td>'
     : '';
 
   let bodyRows = '';
@@ -1488,6 +1564,8 @@ function buildBillLedgerReportHtml(data, metadata) {
     billDr += dr;
     billCr += cr;
     billCurrent = cl;
+    const lineDays = billLedgerLineDays(row, billLinesByKey.get(billKeyOf(row)) || [row], asOfDate);
+    const lineIntDays = useInt ? billLedgerInterestDays(row) : null;
 
     const billDt = escHtml(formatLedgerDateDisplay(row.BILL_DATE ?? row.bill_date));
     const vrDt = escHtml(formatLedgerDateDisplay(row.VR_DATE ?? row.vr_date));
@@ -1506,6 +1584,7 @@ function buildBillLedgerReportHtml(data, metadata) {
               <td class="amount col-bill-ledger-amt">${formatAmtPdf(billLedgerCrFirst ? row.CR_AMT ?? row.cr_amt : row.DR_AMT ?? row.dr_amt)}</td>
               <td class="amount col-bill-ledger-amt">${formatAmtPdf(billLedgerCrFirst ? row.DR_AMT ?? row.dr_amt : row.CR_AMT ?? row.cr_amt)}</td>
               <td class="amount col-bill-ledger-amt bal">${formatAmtPdf(row.CL_BALANCE ?? row.cl_balance)}</td>
+              <td class="amount col-bill-ledger-int-days">${daysHtml(lineDays, lineIntDays)}</td>
               ${intBlank}
             </tr>`;
 
@@ -1518,16 +1597,17 @@ function buildBillLedgerReportHtml(data, metadata) {
     const bt = escHtml(String(row.B_TYPE ?? row.b_type ?? ''));
     const bn = escHtml(String(row.BILL_NO ?? row.bill_no ?? ''));
     const intAmt = useInt ? parseFloat(row.INTEREST_AMT ?? row.interest_amt ?? '') || 0 : 0;
-    const idays = useInt ? row.INTEREST_DAYS ?? row.interest_days : '';
-    const idaysEsc = idays === '' || idays == null ? '—' : escHtml(String(idays));
+    const pendingDays = billLedgerDisplayDays(billLinesByKey.get(curKey) || [row], asOfDate);
     const closePlus = useInt ? billCurrent + intAmt : 0;
     if (useInt) {
       sumInterest += intAmt;
       sumClosePlusInt += closePlus;
     }
-    const intCells = useInt
-      ? `<td class="amount col-bill-ledger-int-days"><strong>${idaysEsc}</strong></td><td class="amount bill-ledger-interest-amt-pdf col-bill-ledger-int-amt"><strong>${formatAmtPdf(intAmt)}</strong></td><td class="amount col-bill-ledger-int-close"><strong>${formatAmtPdf(closePlus)}</strong></td>`
-      : '';
+    const intCells =
+      `<td class="amount col-bill-ledger-int-days"><strong>${daysHtml(pendingDays, useInt ? billLedgerInterestDays(row) : null)}</strong></td>` +
+      (useInt
+        ? `<td class="amount bill-ledger-interest-amt-pdf col-bill-ledger-int-amt"><strong>${formatAmtPdf(intAmt)}</strong></td><td class="amount col-bill-ledger-int-close"><strong>${formatAmtPdf(closePlus)}</strong></td>`
+        : '');
     bodyRows += `
             <tr class="subtotal-row">
               <td colspan="7" class="col-name"><strong>Bill total — ${billDt} / ${bn} / ${bt}</strong></td>
@@ -1542,20 +1622,22 @@ function buildBillLedgerReportHtml(data, metadata) {
     billCurrent = 0;
   });
 
-  const intGrand = useInt
-    ? `<td class="amount col-bill-ledger-int-days"><strong>—</strong></td><td class="amount bill-ledger-interest-amt-pdf col-bill-ledger-int-amt"><strong>${formatAmtPdf(sumInterest)}</strong></td><td class="amount col-bill-ledger-int-close"><strong>${formatAmtPdf(sumClosePlusInt)}</strong></td>`
-    : '';
+  const intGrand =
+    `<td class="amount col-bill-ledger-int-days"><strong>—</strong></td>` +
+    (useInt
+      ? `<td class="amount bill-ledger-interest-amt-pdf col-bill-ledger-int-amt"><strong>${formatAmtPdf(sumInterest)}</strong></td><td class="amount col-bill-ledger-int-close"><strong>${formatAmtPdf(sumClosePlusInt)}</strong></td>`
+      : '');
   const pdfColgroup = useInt
     ? `<colgroup>
             <col style="width:6.5%" /><col style="width:9.5%" /><col style="width:2.5%" /><col style="width:9.5%" /><col style="width:9.5%" />
             <col style="width:5.5%" /><col style="width:2.5%" />
             <col style="width:10%" /><col style="width:10%" /><col style="width:10%" />
-            <col style="width:5%" /><col style="width:10%" /><col style="width:9.5%" />
+            <col style="width:6%" /><col style="width:9%" /><col style="width:9%" />
           </colgroup>`
     : `<colgroup>
-            <col style="width:10%" /><col style="width:14%" /><col style="width:3%" /><col style="width:14%" /><col style="width:14%" />
-            <col style="width:8%" /><col style="width:4%" />
-            <col style="width:11%" /><col style="width:11%" /><col style="width:11%" />
+            <col style="width:9%" /><col style="width:13%" /><col style="width:3%" /><col style="width:13%" /><col style="width:13%" />
+            <col style="width:7%" /><col style="width:4%" />
+            <col style="width:10%" /><col style="width:10%" /><col style="width:10%" /><col style="width:8%" />
           </colgroup>`;
   const filterRowExtra = useInt
     ? `<tr><td class="lbl">Interest as of</td><td class="val" colspan="3">${intAsOf} (Oracle GETINT)</td></tr>`
@@ -1609,6 +1691,8 @@ function buildBillLedgerReportHtml(data, metadata) {
 
       <div class="report-foot">
         Current balance is shown per line and per bill total (Bill date + Bill no + B type), with a final grand total.
+        <br />
+        Days on a pending bill run from the bill date to the payment ending date. On a cleared bill they run from the bill date to the payment date.
         <br />
         Balance formula: ${ledgerKind === 'supplier' ? 'CR - DR' : 'DR - CR'}.
         ${useInt ? `<br />Interest columns use Oracle ${ledgerKind === 'supplier' ? 'GETINT_SUP' : 'GETINT'} logic (legacy VFP9-compatible).` : ''}
@@ -1754,6 +1838,146 @@ function buildBrokerOsReportHtml(data, metadata) {
 
       <div class="report-foot">
         Grouped by broker, then party name (A–Z) and code. Party and broker subtotals precede each group close. Bills included only when BILLS has BK_CODE in range with VR_TYPE SL, SE, or PU. Credits after payment ending date count as zero.
+        <br />
+        Computer-generated report — no signature required.
+      </div>
+    </div>
+  `;
+}
+
+function buildMonthWiseSalesCollectionHtml(data, metadata) {
+  const company = escHtml(metadata.companyName);
+  const year = escHtml(metadata.year ?? '');
+  const fromDate = escHtml(metadata.fromDate ?? '');
+  const toDate = escHtml(metadata.toDate ?? '');
+  const asOfDate = escHtml(metadata.asOfDate ?? '');
+  const partyCode = escHtml(metadata.partyCode || 'All parties');
+  const generated = escHtml(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
+  const rows = Array.isArray(data?.rows) ? data.rows : Array.isArray(data) ? data : [];
+  const totals = data?.totals || null;
+  const partyView = String(metadata.view || '').toLowerCase() === 'party' || Boolean(rows[0]?.CODE);
+  const monthLabel = escHtml(metadata.monthLabel || '');
+
+  const bodyRows = rows
+    .map((row) =>
+      partyView
+        ? `
+          <tr>
+            <td>${escHtml(row.CODE ?? row.code ?? '')}</td>
+            <td>${escHtml(row.NAME ?? row.name ?? '')}</td>
+            <td>${escHtml(row.CITY ?? row.city ?? '')}</td>
+            <td class="amount">${formatAmtPdf(row.SALES_AMT ?? row.sales_amt)}</td>
+            <td class="amount">${formatAmtPdf(row.PMT_RECVD ?? row.pmt_recvd)}</td>
+            <td class="amount"><strong>${formatAmtPdf(row.BALANCE ?? row.balance)}</strong></td>
+            <td class="amount">${formatAmtPdf(row.D0_15 ?? row.d0_15)}</td>
+            <td class="amount">${formatAmtPdf(row.D16_30 ?? row.d16_30)}</td>
+            <td class="amount">${formatAmtPdf(row.D31_60 ?? row.d31_60)}</td>
+            <td class="amount">${formatAmtPdf(row.D61_90 ?? row.d61_90)}</td>
+            <td class="amount">${formatAmtPdf(row.D91_PLUS ?? row.d91_plus)}</td>
+          </tr>`
+        : `
+          <tr>
+            <td>${escHtml(row.MONTH ?? row.month ?? '')}</td>
+            <td class="amount">${formatAmtPdf(row.SALES_AMT ?? row.sales_amt)}</td>
+            <td class="amount">${formatAmtPdf(row.PMT_RECVD ?? row.pmt_recvd)}</td>
+            <td class="amount"><strong>${formatAmtPdf(row.BALANCE ?? row.balance)}</strong></td>
+            <td class="amount">${formatAmtPdf(row.D0_15 ?? row.d0_15)}</td>
+            <td class="amount">${formatAmtPdf(row.D16_30 ?? row.d16_30)}</td>
+            <td class="amount">${formatAmtPdf(row.D31_60 ?? row.d31_60)}</td>
+            <td class="amount">${formatAmtPdf(row.D61_90 ?? row.d61_90)}</td>
+            <td class="amount">${formatAmtPdf(row.D91_PLUS ?? row.d91_plus)}</td>
+          </tr>`
+    )
+    .join('');
+
+  const totalRow = totals
+    ? partyView
+      ? `
+          <tr class="report-grand-total">
+            <td colspan="3" class="lbl-total">TOTAL</td>
+            <td class="amount">${formatAmtPdf(totals.SALES_AMT)}</td>
+            <td class="amount">${formatAmtPdf(totals.PMT_RECVD)}</td>
+            <td class="amount">${formatAmtPdf(totals.BALANCE)}</td>
+            <td class="amount">${formatAmtPdf(totals.D0_15)}</td>
+            <td class="amount">${formatAmtPdf(totals.D16_30)}</td>
+            <td class="amount">${formatAmtPdf(totals.D31_60)}</td>
+            <td class="amount">${formatAmtPdf(totals.D61_90)}</td>
+            <td class="amount">${formatAmtPdf(totals.D91_PLUS)}</td>
+          </tr>`
+      : `
+          <tr class="report-grand-total">
+            <td class="lbl-total">TOTAL</td>
+            <td class="amount">${formatAmtPdf(totals.SALES_AMT)}</td>
+            <td class="amount">${formatAmtPdf(totals.PMT_RECVD)}</td>
+            <td class="amount">${formatAmtPdf(totals.BALANCE)}</td>
+            <td class="amount">${formatAmtPdf(totals.D0_15)}</td>
+            <td class="amount">${formatAmtPdf(totals.D16_30)}</td>
+            <td class="amount">${formatAmtPdf(totals.D31_60)}</td>
+            <td class="amount">${formatAmtPdf(totals.D61_90)}</td>
+            <td class="amount">${formatAmtPdf(totals.D91_PLUS)}</td>
+          </tr>`
+    : '';
+
+  const headHtml = partyView
+    ? `
+          <tr>
+            <th rowspan="2">Code</th>
+            <th rowspan="2">Party</th>
+            <th rowspan="2">City</th>
+            <th rowspan="2" class="amount">Sales Amount</th>
+            <th rowspan="2" class="amount">Total Pmt Recvd</th>
+            <th rowspan="2" class="amount">Balance</th>
+            <th colspan="5">Pmt Recvd Status</th>
+          </tr>
+          <tr>
+            <th class="amount">0-15 days</th>
+            <th class="amount">16-30 days</th>
+            <th class="amount">31-60 days</th>
+            <th class="amount">61-90 days</th>
+            <th class="amount">91 and above</th>
+          </tr>`
+    : `
+          <tr>
+            <th rowspan="2">Month</th>
+            <th rowspan="2" class="amount">Sales Amount</th>
+            <th rowspan="2" class="amount">Total Pmt Recvd</th>
+            <th rowspan="2" class="amount">Balance</th>
+            <th colspan="5">Pmt Recvd Status</th>
+          </tr>
+          <tr>
+            <th class="amount">0-15 days</th>
+            <th class="amount">16-30 days</th>
+            <th class="amount">31-60 days</th>
+            <th class="amount">61-90 days</th>
+            <th class="amount">91 and above</th>
+          </tr>`;
+
+  return `
+    <div class="report-doc">
+      <style>${PDF_REPORT_STYLES}</style>
+      <div class="report-topbar">
+        <div class="kicker">ACCOUNTING REPORT</div>
+        <h1>${partyView ? 'MONTH PARTY WISE SALES COLLECTION' : 'MONTH WISE SALES COLLECTION'}</h1>
+        <div class="company">${company}</div>
+        <table class="report-grid">
+          <tr><td class="lbl">Financial year</td><td class="val">${year}</td><td class="lbl">Party</td><td class="val">${partyCode}</td></tr>
+          <tr><td class="lbl">Sale months</td><td class="val">${partyView && monthLabel ? monthLabel : `${fromDate} to ${toDate}`}</td><td class="lbl">Payments as of</td><td class="val">${asOfDate}</td></tr>
+        </table>
+        <div class="report-period"><strong>Generated:</strong> ${generated}</div>
+      </div>
+
+      <table class="table-report">
+        <thead>
+          ${headHtml}
+        </thead>
+        <tbody>
+          ${bodyRows}
+          ${totalRow}
+        </tbody>
+      </table>
+
+      <div class="report-foot">
+        Sales amount is SL/SE debit minus CN credit. Payments are CV/BV/JV received against those month bills. Day buckets use bill date to payment voucher date.
         <br />
         Computer-generated report — no signature required.
       </div>
@@ -6835,6 +7059,7 @@ export function buildReportHtml(reportType, data, metadata) {
   if (reportType === 'bill-ledger') return buildBillLedgerReportHtml(data, metadata);
   if (reportType === 'broker-os') return buildBrokerOsReportHtml(data, metadata);
   if (reportType === 'ageing') return buildAgeingReportHtml(data, metadata);
+  if (reportType === 'month-wise-sales-collection') return buildMonthWiseSalesCollectionHtml(data, metadata);
   if (reportType === 'sale-list') return buildSaleListReportHtml(data, metadata);
   if (reportType === 'sale-bill') return buildSaleBillReportHtml(data, metadata);
   if (reportType === 'stock-sum') return buildStockSumReportHtml(data, metadata);
@@ -7390,8 +7615,10 @@ export async function sharePdfWithWhatsApp(reportType, data, metadata, shareText
             ? 'Balance Sheet'
       : reportType === 'bill-ledger'
         ? metadata?.billLedgerTitle || 'CustomerLedger'
-        : reportType === 'broker-os'
-          ? 'Broker outstanding'
+          : reportType === 'broker-os'
+            ? 'Broker outstanding'
+          : reportType === 'month-wise-sales-collection'
+            ? 'Month Wise Sales Collection'
           : reportType === 'account-master'
             ? 'A/c Master List'
             : reportType === 'item-master'

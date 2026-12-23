@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import VoucherAccountHelpModal from './VoucherAccountHelpModal';
+import MasterPartyCreateModal, { fetchMasterAccountRow } from './MasterPartyCreateModal';
 import VoucherGridHelpModal from './VoucherGridHelpModal';
 import VoucherItemHelpModal from './VoucherItemHelpModal';
 import ModuleRightsPanel from './ModuleRightsPanel';
@@ -402,6 +403,9 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
   const [markas, setMarkas] = useState([]);
   const [daneTypes, setDaneTypes] = useState([]);
   const [sbPerms, setSbPerms] = useState(null);
+  const [partyPerms, setPartyPerms] = useState(null);
+  const [masterPartyEditRow, setMasterPartyEditRow] = useState(null);
+  const [masterPartyEditTarget, setMasterPartyEditTarget] = useState('');
   const [permLoading, setPermLoading] = useState(true);
   const [permErr, setPermErr] = useState('');
 
@@ -601,7 +605,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         return;
       }
       const params = { comp_code: compCode, comp_uid: compUid };
-      const [ctxRes, itemsRes, partyRes, brokerRes, godRes, lookupRes, daneRes, acRes] = await Promise.all([
+      const [ctxRes, itemsRes, partyRes, brokerRes, godRes, lookupRes, daneRes, acRes, partyPermRes] = await Promise.all([
         getWithFallback([`${apiBase}/api/sale-bill-entry/context`], params),
         axios.get(`${apiBase}/api/salelist-items`, { params }),
         axios.get(`${apiBase}/api/salelist-parties`, { params }),
@@ -612,7 +616,14 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
         axios
           .get(`${apiBase}/api/master-accounts`, { params: { ...params, sort: 'name_city' } })
           .catch(() => axios.get(`${apiBase}/api/accounts`, { params }).catch(() => ({ data: [] }))),
+        axios
+          .get(`${apiBase}/api/master-party-user-permissions`, {
+            params: { comp_uid: compUid, user_name: userName || '' },
+            ...reqOpts,
+          })
+          .catch(() => ({ data: null })),
       ]);
+      setPartyPerms(partyPermRes.data || null);
       const c = ctxRes.data || {};
       const wgtRaw = String(c.wgt_kq ?? c.G_WGTKQ ?? 'K').trim().toUpperCase().slice(0, 1) || 'K';
       const kiranaExp = String(c.kirana_exp ?? c.G_KIRANA_EXP ?? 'N')
@@ -1499,6 +1510,82 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
     [parties]
   );
 
+  const tryOpenEditAccount = useCallback(
+    async (target, accountCode) => {
+      const pc = String(accountCode ?? '').trim();
+      if (!pc) return;
+      if (!partyPerms?.canOpen) {
+        alert('Access Denied');
+        return;
+      }
+      if (!partyPerms?.canEdit) {
+        alert('You Can Not Edit');
+        return;
+      }
+      try {
+        const editRow = await fetchMasterAccountRow(apiBase, { compCode, compUid, code: pc });
+        setMasterPartyEditRow(editRow);
+        setMasterPartyEditTarget(target);
+      } catch (e) {
+        alert(e?.response?.data?.error || e.message || 'Could not open account');
+      }
+    },
+    [apiBase, compCode, compUid, partyPerms]
+  );
+
+  const handleMasterPartyUpdated = useCallback(
+    (row) => {
+      const target = masterPartyEditTarget;
+      setMasterPartyEditRow(null);
+      setMasterPartyEditTarget('');
+      const code = String(row.CODE ?? row.code ?? '').trim();
+      const name = String(row.NAME ?? row.name ?? '').trim();
+      const city = String(row.CITY ?? row.city ?? '').trim();
+      const gst = String(row.GST_NO ?? row.gst_no ?? '').trim();
+      const pan = String(row.PAN ?? row.pan ?? '').trim();
+      const lc = String(row.L_C ?? row.l_c ?? 'L')
+        .trim()
+        .toUpperCase()
+        .slice(0, 1) || 'L';
+      const entry = {
+        CODE: code,
+        NAME: name,
+        CITY: city,
+        GST_NO: gst,
+        PAN: pan,
+        L_C: lc,
+      };
+      const upsert = (list) => {
+        const idx = list.findIndex((a) => String(a.CODE ?? a.code ?? '').trim() === code);
+        if (idx < 0) return [...list, entry];
+        const next = [...list];
+        next[idx] = { ...next[idx], ...entry };
+        return next;
+      };
+      if (target === 'broker') {
+        setBrokers((prev) => upsert(prev));
+        setHeader((h) => (String(h.b_code ?? '').trim() === code ? { ...h, bk_name: name } : h));
+        return;
+      }
+      setParties((prev) => upsert(prev));
+      setHeader((h) => {
+        const next = { ...h };
+        if (String(h.code ?? '').trim() === code) {
+          next.party_name = name;
+          next.party_city = city;
+          next.gst_no = gst;
+          next.pan = pan;
+          next.l_c = lc === 'C' || lc === 'I' ? lc : 'L';
+        }
+        if (String(h.delv_code ?? '').trim() === code || (!String(h.delv_code ?? '').trim() && String(h.code ?? '').trim() === code)) {
+          next.delv_name = name;
+        }
+        return next;
+      });
+    },
+    [masterPartyEditTarget]
+  );
+
   const openSoHelp = useCallback(
     async (lineKey) => {
       helpReturnFocusRef.current = `ln-${lineKey}-so_no`;
@@ -2086,6 +2173,7 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             }
             resolveBroker={resolveBroker}
             resolveDelv={resolveDelv}
+            onEditAccount={(target, code) => void tryOpenEditAccount(target, code)}
             openHelp={openHelp}
             onFooter={onFooter}
             onBillNoChange={handleBillNoChange}
@@ -2497,6 +2585,22 @@ export default function SaleBillEntryForm({ apiBase, formData, userName, onBack,
             : null
         }
         onClose={() => setPrintOpen(false)}
+      />
+      <MasterPartyCreateModal
+        open={masterPartyEditRow != null}
+        onClose={() => {
+          setMasterPartyEditRow(null);
+          setMasterPartyEditTarget('');
+        }}
+        apiBase={apiBase}
+        compCode={compCode}
+        compUid={compUid}
+        compYear={Number(compYear) || 0}
+        userName={userName}
+        defaultSchedule={masterPartyEditRow?.SCHEDULE ?? masterPartyEditRow?.schedule}
+        lockSchedule={false}
+        editRow={masterPartyEditRow}
+        onUpdated={handleMasterPartyUpdated}
       />
     </div>
   );
