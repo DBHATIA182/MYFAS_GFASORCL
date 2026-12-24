@@ -615,7 +615,7 @@ export default function ConsignmentStockEntryForm({ apiBase, formData, userName,
           title="Post saved entry to LOTSTOCK"
         />
         <GfasToolbarBtn icon="checklist" label="Checklist" onClick={() => setChecklistOpen(true)} disabled={busy} title="Consignment Stock List (CSCHK)" />
-        <GfasToolbarBtn icon="close" label="Close" onClick={onBack} disabled={busy} />
+        <GfasToolbarBtn icon="back" label="Back" onClick={onBack} disabled={busy} />
         <GfasToolbarBtn icon="list" label="List" onClick={() => setListOpen(true)} disabled={busy} />
       </GfasToolbar>
 

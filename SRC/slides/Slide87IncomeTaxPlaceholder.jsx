@@ -57,6 +57,15 @@ export default function Slide87IncomeTaxPlaceholder({
         />
       </div>
 
+      <div className="master-placeholder-screen__actions module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+          Back
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={onReset}>
+          Home
+        </button>
+      </div>
+
       <div className="master-placeholder-screen__card">
         <p className="master-placeholder-screen__badge">Web version — coming next</p>
         <p className="master-placeholder-screen__lead">
@@ -103,15 +112,6 @@ export default function Slide87IncomeTaxPlaceholder({
           {liveCount} of {totalCount} income tax reports are live in the web app. Open any tile from the{' '}
           <strong>Income Tax Reports</strong> menu to see its VFP mapping until the screen is built.
         </p>
-      </div>
-
-      <div className="master-placeholder-screen__actions">
-        <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back to menu
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onReset}>
-          Home
-        </button>
       </div>
     </div>
   );

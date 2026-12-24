@@ -358,7 +358,7 @@ export default function Slide4({ apiBase, formData, onPrev, onReset, viewMode: a
             reportId="trial-balance"
             helpViewKey="voucher"
             onBack={() => setViewMode(VIEW.LEDGER)}
-            backLabel="← Back to ledger"
+            backLabel="Back"
             showPdf={false}
             showWhatsApp={false}
             onExcel={() => {
@@ -384,9 +384,6 @@ export default function Slide4({ apiBase, formData, onPrev, onReset, viewMode: a
         <p className="compdet-date-hint">All accounts posted on this voucher (LEDGER).</p>
         <ReportTable data={voucherRows} type="ledger-voucher" />
         <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setViewMode(VIEW.LEDGER)}>
-            ← Back to ledger
-          </button>
           <button type="button" className="btn btn-primary" onClick={onReset}>
             🏠 Home
           </button>
@@ -550,10 +547,10 @@ export default function Slide4({ apiBase, formData, onPrev, onReset, viewMode: a
 
         <div className="fas-ledger-footer fas-ledger-footer--mobile-only">
           <button type="button" className="fas-btn fas-btn--outline" onClick={() => setViewMode(VIEW.TRIAL)}>
-            ← Trial Balance
+            Back
           </button>
           <button type="button" className="fas-btn fas-btn--outline" onClick={() => setViewMode(VIEW.FORM)}>
-            ← Parameters
+            Back
           </button>
           <button type="button" className="fas-btn fas-btn--outline" onClick={onReset}>
             🏠 Home

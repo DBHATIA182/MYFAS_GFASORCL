@@ -198,7 +198,7 @@ export default function Slide12({ apiBase, onPrev, onReset, formData }) {
             reportId="ageing"
             helpProps={{ includeSalesEntry: false, includeStockLot: true, appName: 'GFASORCL Accounting' }}
             onBack={() => setViewMode(VIEW.REPORT)}
-            backLabel="← Back to ageing"
+            backLabel="Back"
             showPdf={false}
             showWhatsApp={false}
             onExcel={() => {
@@ -227,11 +227,6 @@ export default function Slide12({ apiBase, onPrev, onReset, formData }) {
           <ReportTable data={detailRows} type={detailType} />
         </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setViewMode(VIEW.REPORT)}>
-            ← Back to ageing
-          </button>
-        </div>
       </div>
     );
   }
@@ -281,11 +276,6 @@ export default function Slide12({ apiBase, onPrev, onReset, formData }) {
           />
         </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setViewMode(VIEW.FORM)}>
-            ← Back
-          </button>
-        </div>
       </div>
     );
   }
@@ -303,7 +293,7 @@ export default function Slide12({ apiBase, onPrev, onReset, formData }) {
       <form onSubmit={handleSubmit} className="report-form report-form--ageing">
         <div className="button-group button-group--form-top">
           <button type="button" onClick={onPrev} className="btn btn-secondary">
-            ← Back
+            Back
           </button>
           <button type="submit" className="btn btn-primary" disabled={loading}>
             {loading ? 'Loading...' : 'Run'}
@@ -361,15 +351,6 @@ export default function Slide12({ apiBase, onPrev, onReset, formData }) {
             </div>
           </div>
         ))}
-        </div>
-
-        <div className="button-group">
-          <button type="button" onClick={onPrev} className="btn btn-secondary">
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Loading...' : 'Run'}
-          </button>
         </div>
       </form>
     </div>

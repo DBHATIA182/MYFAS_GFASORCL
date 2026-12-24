@@ -334,7 +334,7 @@ export default function Slide85DefaultSetting({ apiBase, formData, userName, onP
         <h2 className="sale-bill-page__title">Default Setting</h2>
         <p className="form-error">{err || 'Access denied (F5).'}</p>
         <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back
+          Back
         </button>
       </div>
     );

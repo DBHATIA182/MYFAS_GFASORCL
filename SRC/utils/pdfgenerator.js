@@ -4722,6 +4722,8 @@ function buildIncomeTaxReportHtml(data, metadata = {}) {
   const rows = Array.isArray(data) ? data : [];
   const company = escHtml(metadata.companyName || 'Company');
   const title = escHtml(metadata.reportTitle || 'Income Tax Report');
+  const kicker = escHtml(metadata.kicker || 'INCOME TAX REPORT');
+  const footNote = escHtml(metadata.footNote || 'Computer-generated income tax report.');
   const fy = escHtml(metadata.year || '—');
   const period = escHtml(metadata.period || metadata.endDate || '—');
   const generated = escHtml(new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }));
@@ -4903,7 +4905,7 @@ function buildIncomeTaxReportHtml(data, metadata = {}) {
         .itax-pdf-doc .itax-book-day-close td { background: #f1f5f9; font-weight: 800; border-top: 1px solid #64748b; }
       </style>
       <div class="report-topbar">
-        <div class="kicker">INCOME TAX REPORT</div>
+        <div class="kicker">${kicker}</div>
         <h1>${title.toUpperCase()}</h1>
         <div class="company">${company}</div>
         <table class="report-grid">
@@ -4916,7 +4918,7 @@ function buildIncomeTaxReportHtml(data, metadata = {}) {
         <thead><tr>${head}</tr></thead>
         <tbody>${body || `<tr><td colspan="${columns.length || 1}">No rows</td></tr>`}${totalRow}</tbody>
       </table>
-      <div class="report-foot">Computer-generated income tax report.</div>
+      <div class="report-foot">${footNote}</div>
     </div>
   `;
 }
@@ -5453,6 +5455,17 @@ const VOUCHER_PRINT_STYLES = `
   .vou-print { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #111; max-width: 210mm; margin: 0 auto; }
   .vou-print-copy { padding: 8mm 10mm 10mm; page-break-inside: avoid; }
   .vou-print-copy + .vou-print-copy { border-top: 1px dashed #888; margin-top: 6mm; padding-top: 8mm; }
+  .vou-print--receipt { page-break-inside: avoid; }
+  .vou-print-receipt-page { page-break-inside: avoid; break-inside: avoid; }
+  .vou-print--receipt .vou-print-copy { padding: 2.5mm 6mm 2mm; page-break-inside: avoid; }
+  .vou-print--receipt .vou-print-copy + .vou-print-copy { margin-top: 1.5mm; padding-top: 2.5mm; }
+  .vou-print--receipt .vou-print-comp h1 { font-size: 14px; }
+  .vou-print--receipt .vou-print-title { font-size: 12px; margin: 3px 0 4px; }
+  .vou-print--receipt .vou-print-table th,
+  .vou-print--receipt .vou-print-table td { padding: 2px 4px; }
+  .vou-print--receipt .vou-print-foot { margin-top: 8px; }
+  .vou-print--receipt .vou-print-sign .line { margin-top: 12px; }
+  .vou-print--receipt .vou-print-words { margin: 4px 0 4px; }
   .vou-print-comp { text-align: center; margin-bottom: 6px; }
   .vou-print-comp h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.02em; }
   .vou-print-comp .addr { font-size: 10px; line-height: 1.35; margin-top: 2px; }
@@ -5496,9 +5509,11 @@ function formatVoucherParticularsCell(ln) {
 function buildVoucherSlipHtml(payload, metadata, company) {
   const lines = payload?.voucher_lines || [];
   let body = '';
+  const showChq = lines.some((ln) => String(ln?.chq_no || '').trim());
   for (const ln of lines) {
     body += `<tr>
       <td>${formatVoucherParticularsCell(ln)}</td>
+      ${showChq ? `<td>${escHtml(ln.chq_no || '')}</td>` : ''}
       <td class="num">${formatAmtPdf(ln.dr_amt)}</td>
       <td class="num">${formatAmtPdf(ln.cr_amt)}</td>
     </tr>`;
@@ -5522,11 +5537,11 @@ function buildVoucherSlipHtml(payload, metadata, company) {
       ${taxLines ? `<div class="vou-print-tax" style="text-align:center">${taxLines}</div>` : ''}
       <div class="vou-print-meta"><span>${metaLeft}</span><span>${metaRight}</span></div>
       <table class="vou-print-table">
-        <thead><tr><th>PARTICULARS</th><th class="num">Dr.Amount</th><th class="num">Cr.Amount</th></tr></thead>
+        <thead><tr><th>PARTICULARS</th>${showChq ? '<th>Chq.No.</th>' : ''}<th class="num">Dr.Amount</th><th class="num">Cr.Amount</th></tr></thead>
         <tbody>${body}</tbody>
         <tfoot>
           <tr>
-            <td>TOTAL</td>
+            <td${showChq ? ' colspan="2"' : ''}>TOTAL</td>
             <td class="num">${formatAmtPdf(t.dr)}</td>
             <td class="num">${formatAmtPdf(t.cr)}</td>
           </tr>
@@ -5549,6 +5564,10 @@ function buildCashReceiptSlipHtml(payload, metadata, company) {
   let totCash = 0;
   for (const ln of lines) {
     totCash += Number(ln.cash_received ?? 0) || 0;
+    if (ln.blank) {
+      body += '<tr><td>&nbsp;</td><td></td><td></td><td></td><td></td><td></td></tr>';
+      continue;
+    }
     body += `<tr>
       <td>${fmtVouDate(ln.bill_date)}</td>
       <td class="num">${escHtml(ln.bill_no)}</td>
@@ -5558,7 +5577,8 @@ function buildCashReceiptSlipHtml(payload, metadata, company) {
       <td class="num">${formatAmtPdf(ln.cash_received)}</td>
     </tr>`;
   }
-  const words = escHtml(rupeesToWords(totCash || payload?.totals?.amount || 0));
+  const wordsAmt = Number(payload?.totals?.amount ?? totCash) || 0;
+  const words = escHtml(rupeesToWords(wordsAmt));
   const taxLines = [
     company.cin ? `CIN: ${escHtml(company.cin)}` : '',
     company.pan ? `PAN: ${escHtml(company.pan)}` : '',
@@ -5568,7 +5588,7 @@ function buildCashReceiptSlipHtml(payload, metadata, company) {
     .filter(Boolean)
     .join('<br/>');
   const contact = [company.email, company.tel1, company.tel2].filter(Boolean).map(escHtml).join(' · ');
-  const partyLine = `Party ${escHtml(party.code)} ${escHtml(party.name)} ${escHtml(party.city)}`.trim();
+  const partyLine = `Party ${escHtml(party.code)} ${escHtml(party.name)} ${escHtml(party.city)}${party.b_name ? ` - ${escHtml(party.b_name)}` : ''}`.trim();
   const copyHtml = `
     <div class="vou-print-copy">
       <div class="vou-print-tax">${taxLines}</div>
@@ -5594,7 +5614,7 @@ function buildCashReceiptSlipHtml(payload, metadata, company) {
           </tr>
         </thead>
         <tbody>${body}</tbody>
-        <tfoot><tr><td colspan="5" class="num">TOTAL</td><td class="num">${formatAmtPdf(totCash)}</td></tr></tfoot>
+        <tfoot><tr><td colspan="5" class="num">TOTAL</td><td class="num">${formatAmtPdf(wordsAmt)}</td></tr></tfoot>
       </table>
       <div class="vou-print-words">RS. ${words} ONLY</div>
       <div style="font-size:9px;margin-top:4px">E. &amp; O.E.</div>
@@ -5604,17 +5624,17 @@ function buildCashReceiptSlipHtml(payload, metadata, company) {
         <div class="vou-print-sign"><div class="line">Auth. Signatory</div></div>
       </div>
     </div>`;
-  return copyHtml + copyHtml;
+  return `<div class="vou-print-receipt-page">${copyHtml}${copyHtml}</div>`;
 }
 
 function buildVoucherPrintHtml(payload, metadata) {
   const company = metadata?.company || {};
-  const inner =
-    metadata?.isReceipt || payload?.format === 'receipt'
-      ? buildCashReceiptSlipHtml(payload, metadata, company)
-      : buildVoucherSlipHtml(payload, metadata, company);
+  const isReceipt = metadata?.isReceipt || payload?.format === 'receipt';
+  const inner = isReceipt
+    ? buildCashReceiptSlipHtml(payload, metadata, company)
+    : buildVoucherSlipHtml(payload, metadata, company);
   return `
-    <div class="vou-print report-doc">
+    <div class="vou-print report-doc${isReceipt ? ' vou-print--receipt' : ''}">
       <style>${PDF_REPORT_STYLES}${VOUCHER_PRINT_STYLES}</style>
       ${inner}
     </div>`;
@@ -7097,7 +7117,7 @@ export function buildReportHtml(reportType, data, metadata) {
     return buildPurchaseTdsReportHtml(data, metadata);
   }
   if (reportType === 'other-report' && metadata.reportId === 'labour-report') return buildLabourReportHtml(data, metadata);
-  if (reportType === 'income-tax-report' || reportType === 'other-report' || reportType === 'ledger-report' || reportType === 'voucher-book') return buildIncomeTaxReportHtml(data, metadata);
+  if (reportType === 'income-tax-report' || reportType === 'other-report' || reportType === 'ledger-report' || reportType === 'voucher-book' || reportType === 'voucher-list') return buildIncomeTaxReportHtml(data, metadata);
   if (reportType === 'godown-master') return buildGodownMasterReportHtml(data, metadata);
   if (reportType === 'trial-balance') return buildTrialBalanceReportHtml(data, metadata);
   if (reportType === 'trial-balance-summary') return buildTrialBalanceSummaryReportHtml(data, metadata);
@@ -7237,7 +7257,8 @@ function getPdfOptions(metadata, reportType) {
               reportType === 'income-tax-report' ||
               reportType === 'other-report' ||
               reportType === 'ledger-report' ||
-              reportType === 'voucher-book'
+              reportType === 'voucher-book' ||
+              reportType === 'voucher-list'
             ? {
                 scale: 1,
                 useCORS: true,
@@ -7319,7 +7340,7 @@ function getPdfOptions(metadata, reportType) {
           ? 'portrait'
           : reportType === 'purchase-order-checklist' || reportType === 'goods-inward-checklist' || reportType === 'consignment-stock-checklist' || reportType === 'dharra-checklist' || reportType === 'dharra-voucher'
             ? 'landscape'
-          : reportType === 'loaner-list' || reportType === 'income-tax-report' || reportType === 'other-report' || reportType === 'ledger-report' || reportType === 'voucher-book'
+          : reportType === 'loaner-list' || reportType === 'income-tax-report' || reportType === 'other-report' || reportType === 'ledger-report' || reportType === 'voucher-book' || reportType === 'voucher-list'
             ? metadata?.pdfLandscape === false
               ? 'portrait'
               : 'landscape'

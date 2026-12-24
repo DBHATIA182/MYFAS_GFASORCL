@@ -159,6 +159,11 @@ export default function Slide79Updation({ apiBase, formData, userName, onPrev })
           <h2 className="sale-bill-page__title inttrf-screen__title">Updation</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId="updation" />
         </div>
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={running}>
+            Back
+          </button>
+        </div>
 
         {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
 
@@ -237,9 +242,6 @@ export default function Slide79Updation({ apiBase, formData, userName, onPrev })
       ) : null}
 
       <div className="updt-screen__footer">
-        <button type="button" className="btn btn-secondary" onClick={onPrev} disabled={running}>
-          Quit
-        </button>
         <button
           type="button"
           className="btn btn-primary"

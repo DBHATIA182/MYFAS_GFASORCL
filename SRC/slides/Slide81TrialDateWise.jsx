@@ -206,7 +206,7 @@ export default function Slide31TrialDateWise({ apiBase, formData, onPrev, onRese
         <div className="report-toolbar">
           <h2>Voucher — {drill.voucherTitle}</h2>
           <button type="button" className="btn btn-toolbar-back" onClick={() => setViewMode(VIEW.LEDGER)}>
-            ← Ledger
+            Back
           </button>
         </div>
         <ReportTable data={drill.voucherRows} type="ledger-voucher" />

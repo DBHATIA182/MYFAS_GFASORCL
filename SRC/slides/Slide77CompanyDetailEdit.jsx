@@ -259,6 +259,11 @@ export default function Slide77CompanyDetailEdit({ apiBase, formData, userName, 
         <h2 className="sale-bill-page__title inttrf-screen__title">Company Detail Edit</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="company-detail-edit" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={saving}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
       {blocked ? (
@@ -324,9 +329,6 @@ export default function Slide77CompanyDetailEdit({ apiBase, formData, userName, 
       </div>
 
       <div className="compdet-screen__footer">
-        <button type="button" className="btn btn-secondary" onClick={onPrev} disabled={saving}>
-          Quit
-        </button>
         <div className="compdet-screen__footer-actions">
           <button type="button" className="btn btn-secondary" onClick={clearAccess} disabled={saving || editing}>
             Lock

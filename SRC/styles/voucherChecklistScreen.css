@@ -87,7 +87,7 @@
   margin-top: 0.5rem;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .voucher-checklist-form__filters {
     grid-template-columns: 1fr;
   }
@@ -95,4 +95,34 @@
   .voucher-checklist-form {
     max-width: none;
   }
+
+  .voucher-checklist-screen .fas-report-header__actions .report-export-menu__btn {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .voucher-checklist-screen .table-responsive--voucher-list {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+.app--mobile .voucher-checklist-form__filters {
+  grid-template-columns: 1fr;
+}
+
+.app--mobile .voucher-checklist-form {
+  max-width: none;
+}
+
+.app--mobile .voucher-checklist-screen .fas-report-header__actions .report-export-menu__btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+}
+
+.app--mobile .voucher-checklist-screen .table-responsive--voucher-list {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }

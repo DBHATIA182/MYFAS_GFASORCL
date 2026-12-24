@@ -161,7 +161,7 @@ export default function Slide53TakajaQuery({ apiBase, formData, userName, onPrev
           <h2 className="sale-bill-page__title">Takaja Query</h2>
           <p className="sale-bill-loading-card__text">Loading…</p>
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+            Back
           </button>
         </div>
       </div>
@@ -175,6 +175,11 @@ export default function Slide53TakajaQuery({ apiBase, formData, userName, onPrev
           <h2 className="sale-bill-page__title">Takaja Query</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId="takaja-query" />
         </div>
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+            Back
+          </button>
+        </div>
         <div className="takaja-query-denied takaja-query-denied--mobile">
           <p className="takaja-query-denied__badge">Desktop only</p>
           <p>
@@ -183,9 +188,6 @@ export default function Slide53TakajaQuery({ apiBase, formData, userName, onPrev
           </p>
           <p className="takaja-query-screen__hint">{TAKAJA_QUERY_DESKTOP_ONLY_MESSAGE}</p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back to menu
-        </button>
       </div>
     );
   }
@@ -197,13 +199,15 @@ export default function Slide53TakajaQuery({ apiBase, formData, userName, onPrev
           <h2 className="sale-bill-page__title">Takaja Query</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId="takaja-query" />
         </div>
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+            Back
+          </button>
+        </div>
         <div className="takaja-query-denied">
           <p className="takaja-query-denied__badge">Supervisor only</p>
           <p>{err || 'Supervisor access required to run Takaja Query.'}</p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back to menu
-        </button>
       </div>
     );
   }
@@ -216,6 +220,14 @@ export default function Slide53TakajaQuery({ apiBase, formData, userName, onPrev
           <SessionToolbarChrome helpReportId="takaja-query" helpCompanyName={compName} />
         </div>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="takaja-query" />
+      </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={running}>
+          Back
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={onReset} disabled={running}>
+          Home
+        </button>
       </div>
 
       <div className="takaja-query-screen__body">
@@ -314,15 +326,6 @@ export default function Slide53TakajaQuery({ apiBase, formData, userName, onPrev
             {summary.okCount ?? 0} completed, {summary.skipCount ?? 0} skipped — {summary.message}
           </p>
         ) : null}
-      </div>
-
-      <div className="takaja-query-screen__footer">
-        <button type="button" className="btn btn-secondary" onClick={onPrev} disabled={running}>
-          ← Back to menu
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onReset} disabled={running}>
-          Home
-        </button>
       </div>
     </div>
   );

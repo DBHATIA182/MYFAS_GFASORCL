@@ -179,6 +179,30 @@
   font-size: 18px;
 }
 
+@media (max-width: 760px) {
+  .report-export-menu__btn {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    font-size: 18px;
+  }
+
+  .report-export-menu__item {
+    min-height: 40px;
+  }
+}
+
+.app--mobile .report-export-menu__btn {
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  font-size: 18px;
+}
+
+.app--mobile .report-export-menu__item {
+  min-height: 40px;
+}
+
 /* Legacy alias — desktop ledger header */
 .fas-ledger-export-menu {
   position: relative;

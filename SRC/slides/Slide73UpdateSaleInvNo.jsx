@@ -202,6 +202,11 @@ export default function Slide73UpdateSaleInvNo({ apiBase, formData, userName, on
         <h2 className="sale-bill-page__title inttrf-screen__title">Update SaleInvNo</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="update-sale-inv-no" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={busy}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
       {blocked ? <p className="form-error inttrf-screen__error">You do not have permission to run this utility.</p> : null}
@@ -308,9 +313,6 @@ export default function Slide73UpdateSaleInvNo({ apiBase, formData, userName, on
 
         <div className="inttrf-screen__footer-panel usinv-screen__footer">
           <div className="inttrf-screen__footer-toolbar usinv-screen__footer-toolbar">
-            <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev} disabled={busy}>
-              Quit
-            </button>
             <div className="usinv-screen__footer-actions">
               <button
                 type="button"

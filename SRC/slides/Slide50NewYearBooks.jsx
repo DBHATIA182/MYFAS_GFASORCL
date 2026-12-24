@@ -232,7 +232,7 @@ export default function Slide50NewYearBooks({ apiBase, formData, userName, onPre
               <>
                 <SessionToolbarChrome helpReportId="new-year-books" helpCompanyName={compName} />
                 <button type="button" onClick={onPrev} className="btn btn-secondary btn-toolbar-back">
-                  ← Back
+                  Back
                 </button>
               </>
             }
@@ -246,7 +246,7 @@ export default function Slide50NewYearBooks({ apiBase, formData, userName, onPre
           </p>
           <p className="sale-bill-section__hint">{DESKTOP_ONLY_UTILITY_MESSAGE}</p>
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back to menu
+            Back
           </button>
         </div>
       </div>
@@ -263,7 +263,7 @@ export default function Slide50NewYearBooks({ apiBase, formData, userName, onPre
               <>
                 <SessionToolbarChrome helpReportId="new-year-books" helpCompanyName={compName} />
                 <button type="button" onClick={onPrev} className="btn btn-secondary btn-toolbar-back">
-                  ← Back
+                  Back
                 </button>
               </>
             }
@@ -276,7 +276,7 @@ export default function Slide50NewYearBooks({ apiBase, formData, userName, onPre
           </p>
           {err ? <p className="form-api-error">{err}</p> : null}
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back to menu
+            Back
           </button>
         </div>
       </div>
@@ -292,7 +292,7 @@ export default function Slide50NewYearBooks({ apiBase, formData, userName, onPre
             <>
               <SessionToolbarChrome helpReportId="new-year-books" helpCompanyName={compName} />
               <button type="button" onClick={onPrev} className="btn btn-secondary btn-toolbar-back">
-                ← Back
+                Back
               </button>
             </>
           }
@@ -421,7 +421,7 @@ export default function Slide50NewYearBooks({ apiBase, formData, userName, onPre
               Reset dates
             </button>
             <button type="button" className="btn btn-secondary" onClick={handleQuit}>
-              Quit
+              Back
             </button>
           </div>
         </div>

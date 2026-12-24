@@ -221,7 +221,7 @@ export default function Slide42DaneMaster({ apiBase, formData, userName, onPrev,
           <h2 className="sale-bill-page__title">Dane Master</h2>
           <p className="sale-bill-loading-card__text">Loading…</p>
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+            Back
           </button>
         </div>
       </div>
@@ -236,7 +236,7 @@ export default function Slide42DaneMaster({ apiBase, formData, userName, onPrev,
           {err || 'Access denied — Master module rights (F4) or Supervisor required.'}
         </p>
         <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back
+          Back
         </button>
       </div>
     );

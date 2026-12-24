@@ -11,6 +11,11 @@ export default function Slide109SalesOrderHub({ formData, userName, onPrev, onOp
     <div className="slide voucher-entry-hub voucher-entry-hub--sales">
       <div className="voucher-entry-hub__shell">
         <header className="voucher-entry-hub__head">
+          <div className="voucher-entry-hub__toolbar">
+            <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+              Back
+            </button>
+          </div>
           <h2 className="voucher-entry-hub__title">{moduleMeta?.title || 'Sales Order Records'}</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId="sales-order-entry" />
         </header>
@@ -45,12 +50,6 @@ export default function Slide109SalesOrderHub({ formData, userName, onPrev, onOp
             </div>
           </section>
         </div>
-
-        <footer className="voucher-entry-hub__foot">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back to Sales
-          </button>
-        </footer>
       </div>
     </div>
   );

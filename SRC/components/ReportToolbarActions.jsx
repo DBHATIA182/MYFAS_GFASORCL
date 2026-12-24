@@ -11,7 +11,7 @@ export default function ReportToolbarActions({
   helpViewKey = null,
   helpProps = {},
   onBack,
-  backLabel = '← Back',
+  backLabel = 'Back',
   onPdf,
   onExcel,
   onWhatsApp,

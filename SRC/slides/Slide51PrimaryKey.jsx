@@ -162,7 +162,7 @@ export default function Slide51PrimaryKey({ apiBase, formData, userName, onPrev,
           <h2 className="sale-bill-page__title">Primary Key</h2>
           <p className="sale-bill-loading-card__text">Loading…</p>
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+            Back
           </button>
         </div>
       </div>
@@ -176,6 +176,11 @@ export default function Slide51PrimaryKey({ apiBase, formData, userName, onPrev,
           <h2 className="sale-bill-page__title">Primary Key</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId="primary-key" />
         </div>
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+            Back
+          </button>
+        </div>
         <div className="primary-key-denied primary-key-denied--mobile">
           <p className="primary-key-denied__badge">Desktop only</p>
           <p>
@@ -184,9 +189,6 @@ export default function Slide51PrimaryKey({ apiBase, formData, userName, onPrev,
           </p>
           <p className="primary-key-screen__hint">{PRIMARY_KEY_DESKTOP_ONLY_MESSAGE}</p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back to menu
-        </button>
       </div>
     );
   }
@@ -198,13 +200,15 @@ export default function Slide51PrimaryKey({ apiBase, formData, userName, onPrev,
           <h2 className="sale-bill-page__title">Primary Key</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId="primary-key" />
         </div>
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+            Back
+          </button>
+        </div>
         <div className="primary-key-denied">
           <p className="primary-key-denied__badge">Supervisor only</p>
           <p>{err || 'Supervisor access required to rebuild primary keys.'}</p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back to menu
-        </button>
       </div>
     );
   }
@@ -217,6 +221,14 @@ export default function Slide51PrimaryKey({ apiBase, formData, userName, onPrev,
           <SessionToolbarChrome helpReportId="primary-key" helpCompanyName={compName} />
         </div>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="primary-key" />
+      </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={running}>
+          Back
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={onReset} disabled={running}>
+          Home
+        </button>
       </div>
 
       <div className="primary-key-screen__body">
@@ -318,15 +330,6 @@ export default function Slide51PrimaryKey({ apiBase, formData, userName, onPrev,
             {summary.okCount ?? 0} rebuilt, {summary.skipCount ?? 0} skipped on schema {summary.schema || schema}.
           </p>
         ) : null}
-      </div>
-
-      <div className="primary-key-screen__footer">
-        <button type="button" className="btn btn-secondary" onClick={onPrev} disabled={running}>
-          ← Back to menu
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onReset} disabled={running}>
-          Home
-        </button>
       </div>
     </div>
   );

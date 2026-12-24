@@ -41,6 +41,14 @@
   margin-bottom: 14px;
 }
 
+.voucher-entry-hub__toolbar,
+.module-screen-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 10px;
+}
+
 .voucher-entry-hub__title {
   margin: 0 0 8px;
   font-size: 1.35rem;
@@ -168,6 +176,12 @@
   line-height: 1.3;
 }
 
+.voucher-entry-hub--cash .voucher-entry-hub__actions,
+.voucher-entry-hub--bank .voucher-entry-hub__actions,
+.voucher-entry-hub--journal .voucher-entry-hub__actions {
+  display: none;
+}
+
 .voucher-entry-hub__foot {
   flex-shrink: 0;
   padding-top: 12px;
@@ -209,20 +223,20 @@
 }
 
 /* Sale, sale return, export sale, export return, job work, and sale others share this hub. */
-:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact {
+:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__head--purchase-compact {
   margin-bottom: 8px;
 }
 
-:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact .session-info-line--with-actions {
+:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__head--purchase-compact .session-info-line--with-actions {
   margin-bottom: 0;
 }
 
-:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact .company-info {
+:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__head--purchase-compact .company-info {
   margin-bottom: 0;
   padding: 0.4rem 0.7rem;
 }
 
-:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title {
+:is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__screen-title {
   margin: 0;
   padding: 0;
   border: none;
@@ -246,7 +260,7 @@
 }
 
 @media (min-width: 641px) {
-  .app--desktop .voucher-entry-hub--purchase .voucher-entry-hub__shell {
+  .app--desktop :is(.voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__shell {
     padding-top: 12px;
   }
 }
@@ -303,113 +317,113 @@
 
 /* Phone and the app Mobile view: one company line, then the screen title. */
 @media (max-width: 760px) {
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__shell {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__shell {
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
   }
 
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head,
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__head,
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__head--purchase-compact {
     margin-bottom: 8px;
   }
 
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .session-info-line--with-actions {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .session-info-line--with-actions {
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
   }
 
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .company-info {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .company-info {
     padding: 0.32rem 0.65rem;
     font-size: 0.72rem;
     background: #fff;
     border-radius: 10px;
   }
 
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .app-session-line__text {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .app-session-line__text {
     display: block;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .session-info-line__actions {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .session-info-line__actions {
     width: 100%;
     min-width: 0;
     justify-content: space-between;
     gap: 0.35rem;
   }
 
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__screen-title {
     flex: 1 1 auto;
     overflow: hidden;
     font-size: 1.12rem;
   }
 
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title > span:first-child {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__screen-title > span:first-child {
     display: block;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title-sub {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__screen-title-sub {
     display: none;
   }
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__shell {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__shell {
   padding: 8px 10px calc(10px + env(safe-area-inset-bottom, 0px));
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head,
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__head--purchase-compact {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__head,
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__head--purchase-compact {
   margin-bottom: 8px;
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .session-info-line--with-actions {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .session-info-line--with-actions {
   flex-direction: column;
   align-items: stretch;
   gap: 6px;
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .company-info {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .company-info {
   padding: 0.32rem 0.65rem;
   font-size: 0.72rem;
   background: #fff;
   border-radius: 10px;
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .app-session-line__text {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .app-session-line__text {
   display: block;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .session-info-line__actions {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .session-info-line__actions {
   width: 100%;
   min-width: 0;
   justify-content: space-between;
   gap: 0.35rem;
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__screen-title {
   flex: 1 1 auto;
   overflow: hidden;
   font-size: 1.12rem;
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title > span:first-child {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__screen-title > span:first-child {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__screen-title-sub {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__screen-title-sub {
   display: none;
 }
 
 @media (max-width: 760px) {
-  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__title {
+  :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__title {
     margin: 0 0 6px;
     padding: 0;
     border: none;
@@ -417,7 +431,7 @@
   }
 }
 
-.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase) .voucher-entry-hub__title {
+.app--mobile :is(.voucher-entry-hub--sale, .voucher-entry-hub--purchase, .voucher-entry-hub--cash, .voucher-entry-hub--bank, .voucher-entry-hub--journal) .voucher-entry-hub__title {
   margin: 0 0 6px;
   padding: 0;
   border: none;

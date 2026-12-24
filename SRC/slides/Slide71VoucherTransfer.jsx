@@ -232,6 +232,11 @@ export default function Slide71VoucherTransfer({ apiBase, formData, userName, on
         <h2 className="sale-bill-page__title inttrf-screen__title">Voucher Transfer</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="voucher-transfer" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={busy}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
       {blocked ? <p className="form-error inttrf-screen__error">You do not have permission to run this utility.</p> : null}
@@ -368,11 +373,6 @@ export default function Slide71VoucherTransfer({ apiBase, formData, userName, on
 
         <div className="inttrf-screen__footer-panel">
           <div className="inttrf-screen__footer-toolbar">
-            <div className="inttrf-screen__footer-left">
-              <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev} disabled={busy}>
-                Quit
-              </button>
-            </div>
             <div className="inttrf-screen__footer-right voutrf-screen__footer-actions">
               <button
                 type="button"

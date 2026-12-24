@@ -231,7 +231,7 @@ export default function Slide29ScheduleMaster({ apiBase, formData, userName, onP
       <div className="slide slide-29-schedule-master slide-29-schedule-master--loading">
         <p>Loading Schedule Master…</p>
         <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back
+          Back
         </button>
       </div>
     );
@@ -243,7 +243,7 @@ export default function Slide29ScheduleMaster({ apiBase, formData, userName, onP
         <h2 className="sale-bill-page__title">Schedule Master</h2>
         <p className="deploy-update-msg deploy-update-msg--err">{err || 'Access denied (F4).'}</p>
         <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back
+          Back
         </button>
       </div>
     );

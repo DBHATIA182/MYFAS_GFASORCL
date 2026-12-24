@@ -176,7 +176,7 @@ export default function Slide33SaleGraph({ apiBase, formData, onPrev, onReset, o
 
           <div className="sale-chart-actions">
             <button type="button" className="btn btn-secondary" onClick={onPrev}>
-              ← Back to menu
+              Back
             </button>
             {onReset ? (
               <button type="button" className="btn btn-secondary" onClick={onReset}>

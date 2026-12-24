@@ -245,6 +245,11 @@ export default function Slide66MissingCodes({ apiBase, formData, userName, onPre
         <h2 className="sale-bill-page__title inttrf-screen__title">Missing Codes</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="missing-codes" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
       {blocked ? <p className="form-error inttrf-screen__error">You do not have permission to run this utility.</p> : null}
@@ -339,9 +344,6 @@ export default function Slide66MissingCodes({ apiBase, formData, userName, onPre
                 disabled={creating || blocked || !gridRows.length}
               >
                 {creating ? 'Creating…' : 'Create Missing'}
-              </button>
-              <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev}>
-                Quit
               </button>
               <button type="button" className="btn btn-secondary inttrf-btn" onClick={selectAllRows} disabled={!gridRows.length}>
                 Select All

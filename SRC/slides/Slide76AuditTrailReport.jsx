@@ -220,6 +220,11 @@ export default function Slide76AuditTrailReport({ apiBase, formData, userName, o
         <h2 className="sale-bill-page__title inttrf-screen__title">Audit Trail Reports</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="audit-trail-reports" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={loading}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
 
@@ -377,9 +382,6 @@ export default function Slide76AuditTrailReport({ apiBase, formData, userName, o
 
         <div className="inttrf-screen__footer-panel audtrf-screen__footer">
           <div className="inttrf-screen__footer-toolbar audtrf-screen__footer-toolbar">
-            <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev} disabled={loading}>
-              Quit
-            </button>
             <div className="audtrf-screen__footer-actions">
               <button type="button" className="btn btn-secondary inttrf-btn" onClick={handleExcel} disabled={loading || !gridRows.length}>
                 Excel

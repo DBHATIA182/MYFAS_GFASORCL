@@ -4,7 +4,7 @@ import React from 'react';
 export default function FasReportHeader({
   title,
   onBack,
-  backLabel = '← Back',
+  backLabel = 'Back',
   rightSlot = null,
   className = '',
 }) {

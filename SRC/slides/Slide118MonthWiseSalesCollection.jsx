@@ -423,7 +423,7 @@ export default function Slide118MonthWiseSalesCollection({
                   reportId="month-wise-sales-collection"
                   helpProps={{ includeSalesEntry: false, includeStockLot: true, appName: 'GFASORCL Accounting' }}
                   onBack={isPartyView ? backToMonths : onPrev}
-                  backLabel={isPartyView ? '← Back to months' : '← Back'}
+                  backLabel={isPartyView ? 'Back' : 'Back'}
                   onPdf={() =>
                     generatePDF('month-wise-sales-collection', pdfData, pdfMeta).catch((err) =>
                       alert(err?.message || String(err))
@@ -612,7 +612,7 @@ export default function Slide118MonthWiseSalesCollection({
 
           <div className="mwsc-actions">
             <button type="button" className="btn btn-secondary" onClick={isPartyView ? backToMonths : onPrev}>
-              {isPartyView ? '← Back to months' : '← Back to menu'}
+              {isPartyView ? 'Back' : 'Back'}
             </button>
             {onReset ? (
               <button type="button" className="btn btn-secondary" onClick={onReset}>

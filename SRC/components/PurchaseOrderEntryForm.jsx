@@ -5,6 +5,7 @@ import VoucherGridHelpModal from './VoucherGridHelpModal';
 import VoucherItemHelpModal from './VoucherItemHelpModal';
 import VoucherDmyDateInput from './VoucherDmyDateInput';
 import ModuleRightsPanel from './ModuleRightsPanel';
+import '../styles/purchaseOrderForm.css';
 import PurchaseOrderChecklistModal from './PurchaseOrderChecklistModal';
 import PurchaseOrderListModal from './PurchaseOrderListModal';
 import PurchaseOrderPrintModal from './PurchaseOrderPrintModal';
@@ -740,7 +741,7 @@ export default function PurchaseOrderEntryForm({ apiBase, formData, userName, on
         <div className="purchase-order-form__denied">
           <p className="deploy-update-msg deploy-update-msg--err">{permErr || 'Access Denied (PORDER / F9).'}</p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
-            Close
+            Back
           </button>
         </div>
       ) : null}
@@ -780,7 +781,7 @@ export default function PurchaseOrderEntryForm({ apiBase, formData, userName, on
         </button>
         {pendingReportSuspended ? (
           <button type="button" className="btn btn-sm btn-primary" onClick={restorePendingReport}>
-            Back to Report
+            Back
           </button>
         ) : null}
         <button
@@ -800,7 +801,7 @@ export default function PurchaseOrderEntryForm({ apiBase, formData, userName, on
           Print
         </button>
         <button type="button" className="btn btn-sm" onClick={onBack} disabled={busy}>
-          Close
+          Back
         </button>
         {mode !== 'view' && (
           <span className={`voucher-entry-form__mode voucher-entry-form__mode--${mode}`}>
@@ -808,15 +809,7 @@ export default function PurchaseOrderEntryForm({ apiBase, formData, userName, on
           </span>
         )}
       </div>
-      <ModuleRightsPanel
-        className="purchase-order-form__perms"
-        title="PORDER (F9)"
-        fieldLabel="F9"
-        raw={poPerms?.f9}
-        perms={poPerms}
-        userName={userName}
-        source={poPerms?.source ? String(poPerms.source) : ''}
-      />
+      <ModuleRightsPanel variant="iconsOnly" perms={poPerms} className="purchase-bill-form__perms" />
       </div>
 
       <div className="voucher-entry-form__header voucher-entry-form__header--vfp purchase-order-form__header">

@@ -185,7 +185,7 @@ export default function Slide2({
 
         <div className="windal-initial-btn-row">
           <button type="button" className="windal-initial-btn windal-initial-btn--ghost" onClick={onPrev}>
-            ← Back
+            Back
           </button>
           <button
             type="button"

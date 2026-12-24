@@ -329,9 +329,9 @@ export default function Slide7({ apiBase, onPrev, onReset, formData }) {
                 aria-label="Back"
                 onClick={() => setShowReport(false)}
               >
-                <span className="report-toolbar-back-full">← Back</span>
+                <span className="report-toolbar-back-full">Back</span>
                 <span className="report-toolbar-back-short" aria-hidden="true">
-                  ←
+                  Back
                 </span>
               </button>
             </div>
@@ -340,14 +340,9 @@ export default function Slide7({ apiBase, onPrev, onReset, formData }) {
             <p>
               <strong>No bills to show.</strong>{' '}
               {minIgnoreActive
-                ? `Every bill had |final balance| below your minimum (${minIgnoreNum}). Use ← Back, lower or clear “Minimum amount to ignore”, then Run again.`
+                ? `Every bill had |final balance| below your minimum (${minIgnoreNum}). Use Back, lower or clear “Minimum amount to ignore”, then Run again.`
                 : 'Try widening dates or broker range.'}
             </p>
-          </div>
-          <div className="button-group">
-            <button type="button" className="btn btn-secondary" onClick={() => setShowReport(false)}>
-              ← Back
-            </button>
           </div>
         </div>
       );
@@ -402,11 +397,6 @@ export default function Slide7({ apiBase, onPrev, onReset, formData }) {
           <ReportTable data={brokerOsFilteredReportData} type="broker-os" meta={{ schedule: brokerOsSchedule }} />
         </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setShowReport(false)}>
-            ← Back
-          </button>
-        </div>
       </div>
     );
   }
@@ -423,7 +413,7 @@ export default function Slide7({ apiBase, onPrev, onReset, formData }) {
           <>
             <SessionToolbarChrome helpReportId="broker-os" helpCompanyName={compName} />
             <button type="button" onClick={onPrev} className="btn btn-secondary btn-toolbar-back">
-              ← Back
+              Back
             </button>
             <button
               type="submit"

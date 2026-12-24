@@ -20,7 +20,7 @@
 }
 
 .voucher-entry-form__toolbar--vfp .btn-sm {
-  min-width: 64px;
+  min-width: 0;
   font-weight: 600;
 }
 
@@ -294,6 +294,102 @@
   padding: 0 16px 8px;
   border-bottom: 1px solid #e2e8f0;
   flex-shrink: 0;
+}
+
+.voucher-help-modal__lookup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem 0.75rem;
+  padding-top: 8px;
+}
+
+.voucher-help-modal__lookup label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #475569;
+}
+
+.voucher-help-modal__lookup .form-input {
+  min-width: 7.5rem;
+  min-height: 32px;
+}
+
+.voucher-print-modal {
+  max-width: min(98vw, 920px);
+  width: min(920px, 100%);
+  max-height: min(92vh, 860px);
+  display: flex;
+  flex-direction: column;
+}
+
+.voucher-print-modal__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.45rem 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.voucher-print-modal__meta {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+}
+
+.voucher-print-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.voucher-print-modal__error {
+  margin: 0.5rem 0.75rem 0;
+  color: #b91c1c;
+  font-size: 0.8rem;
+}
+
+.voucher-print-modal__preview-wrap {
+  flex: 1;
+  min-height: 0;
+  padding: 0.5rem 0.75rem 0.75rem;
+  background: #f8fafc;
+}
+
+.voucher-print-modal__preview {
+  width: 100%;
+  height: min(68vh, 720px);
+  border: 1px solid #cbd5e1;
+  background: #fff;
+}
+
+@media (max-width: 760px) {
+  .voucher-print-modal {
+    max-height: 96vh;
+  }
+  .voucher-print-modal__actions .btn {
+    min-height: 36px;
+  }
+  .voucher-print-modal__preview {
+    height: min(58vh, 560px);
+  }
+}
+
+.app--mobile .voucher-print-modal {
+  max-height: 96vh;
+}
+
+.app--mobile .voucher-print-modal__actions .btn {
+  min-height: 36px;
+}
+
+.app--mobile .voucher-print-modal__preview {
+  height: min(58vh, 560px);
 }
 
 .voucher-help-modal__search--item {
@@ -1057,8 +1153,14 @@
   padding: 4px 10px;
 }
 
-@media (max-width: 768px) {
-  .voucher-entry-form__toolbar--vfp {
+@media (max-width: 760px) {
+  .voucher-entry-form__toolbar--vfp,
+  .gfas-toolbar.voucher-entry-form__toolbar--vfp {
+    flex-wrap: wrap;
+    overflow-x: visible;
+    overflow-y: visible;
+    max-height: none;
+    min-height: 36px;
     gap: 6px;
   }
 
@@ -1066,9 +1168,29 @@
     font-weight: 700;
   }
 
-  .voucher-help-modal__panel {
+  .voucher-help-modal {
+    padding: 8px;
+    align-items: stretch;
+  }
+
+  .voucher-help-modal__panel,
+  .voucher-help-modal__panel--account {
     width: min(100vw - 12px, 100%);
-    max-height: min(92vh, 100%);
+    max-height: min(94vh, 100%);
+  }
+
+  .voucher-help-modal__lookup {
+    width: 100%;
+  }
+
+  .voucher-help-modal__lookup label {
+    flex: 1 1 8rem;
+  }
+
+  .voucher-help-modal__lookup .form-input,
+  .voucher-help-modal__lookup .btn {
+    min-height: 36px;
+    width: 100%;
   }
 
   .voucher-help-modal__row {
@@ -1081,4 +1203,72 @@
     padding: 10px 8px;
     font-size: 13px;
   }
+
+  .voucher-print-modal__actions {
+    width: 100%;
+  }
+
+  .voucher-print-modal__actions .btn {
+    flex: 1 1 calc(50% - 0.35rem);
+    min-height: 36px;
+  }
+}
+
+.app--mobile .voucher-entry-form__toolbar--vfp,
+.app--mobile .gfas-toolbar.voucher-entry-form__toolbar--vfp {
+  flex-wrap: wrap !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+  max-height: none !important;
+  min-height: 36px;
+  gap: 6px;
+}
+
+.app--mobile .voucher-entry-form__list-btn {
+  font-weight: 700;
+}
+
+.app--mobile .voucher-help-modal {
+  padding: 8px;
+  align-items: stretch;
+}
+
+.app--mobile .voucher-help-modal__panel,
+.app--mobile .voucher-help-modal__panel--account {
+  width: min(100vw - 12px, 100%);
+  max-height: min(94vh, 100%);
+}
+
+.app--mobile .voucher-help-modal__lookup {
+  width: 100%;
+}
+
+.app--mobile .voucher-help-modal__lookup label {
+  flex: 1 1 8rem;
+}
+
+.app--mobile .voucher-help-modal__lookup .form-input,
+.app--mobile .voucher-help-modal__lookup .btn {
+  min-height: 36px;
+  width: 100%;
+}
+
+.app--mobile .voucher-help-modal__row {
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.app--mobile .voucher-help-modal__table th,
+.app--mobile .voucher-help-modal__table td {
+  padding: 10px 8px;
+  font-size: 13px;
+}
+
+.app--mobile .voucher-print-modal__actions {
+  width: 100%;
+}
+
+.app--mobile .voucher-print-modal__actions .btn {
+  flex: 1 1 calc(50% - 0.35rem);
+  min-height: 36px;
 }

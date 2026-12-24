@@ -268,7 +268,7 @@ export default function Slide34OverdueCustomers({ apiBase, formData, onPrev, onR
 
           <div className="overdue-actions">
             <button type="button" className="btn btn-secondary" onClick={onPrev}>
-              ← Back to menu
+              Back
             </button>
             {onReset ? (
               <button type="button" className="btn btn-secondary" onClick={onReset}>

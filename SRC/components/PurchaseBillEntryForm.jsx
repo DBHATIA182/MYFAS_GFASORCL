@@ -1709,7 +1709,7 @@ export default function PurchaseBillEntryForm({
       <div className="voucher-entry-form">
         <p className="voucher-entry-form__status voucher-entry-form__status--err">{permErr}</p>
         <button type="button" className="btn btn-sm" onClick={onBack}>
-          Close
+          Back
         </button>
       </div>
     );

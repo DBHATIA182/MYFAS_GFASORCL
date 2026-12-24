@@ -192,6 +192,11 @@ export default function Slide67BrokFind({ apiBase, formData, userName, onPrev })
         <p className="brok-find-screen__subtitle">Broker Trial</p>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="brok-find" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
       {blocked ? <p className="form-error inttrf-screen__error">You do not have permission to run this utility.</p> : null}
@@ -292,9 +297,6 @@ export default function Slide67BrokFind({ apiBase, formData, userName, onPrev })
         <div className="inttrf-screen__footer-panel">
           <div className="inttrf-screen__footer-toolbar">
             <div className="inttrf-screen__footer-left">
-              <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev}>
-                Quit
-              </button>
               <button type="button" className="btn btn-secondary inttrf-btn" onClick={handleExcel} disabled={!gridRows.length}>
                 Excel
               </button>

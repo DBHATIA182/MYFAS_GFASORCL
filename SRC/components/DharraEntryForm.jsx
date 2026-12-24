@@ -873,7 +873,7 @@ export default function DharraEntryForm({ apiBase, formData, userName, onBack, o
           }}
           disabled={busy}
         />
-        <GfasToolbarBtn icon="close" label="Close" onClick={onBack} />
+        <GfasToolbarBtn icon="back" label="Back" onClick={onBack} />
       </GfasToolbar>
 
       {err ? <p className="dharra-msg dharra-msg--err">{err}</p> : null}

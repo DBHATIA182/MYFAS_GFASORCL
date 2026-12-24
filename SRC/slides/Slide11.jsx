@@ -792,11 +792,6 @@ export default function Slide11({ apiBase, formData, onPrev, onReset, billType =
           {sortedRows.length === 0 ? <p className="stock-sum-empty">No rows returned.</p> : null}
         </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setShowReport(false)}>
-            ← Back
-          </button>
-        </div>
       </div>
     );
   }

@@ -5,9 +5,12 @@ import VoucherDmyDateInput from './VoucherDmyDateInput';
 import VoucherGridHelpModal from './VoucherGridHelpModal';
 import VoucherBillAdjustPrompt from './VoucherBillAdjustPrompt';
 import VoucherPendingBillsModal from './VoucherPendingBillsModal';
+import VoucherPrintModal from './VoucherPrintModal';
 import ReportExportMenu from './ReportExportMenu';
-import { exportVoucherPdf, shareVoucherWhatsApp, printVoucherBrowser } from '../utils/voucherPrint';
-import { toDisplayDate, toInputDateString, toOracleDate } from '../utils/dateFormat';
+import { GfasToolbar, GfasToolbarBtn } from './GfasToolbar';
+import '../styles/purchaseBillForm.css';
+import { exportVoucherPdf, shareVoucherWhatsApp } from '../utils/voucherPrint';
+import { parseDmyDisplay, toDisplayDate, toInputDateString, toOracleDate } from '../utils/dateFormat';
 import { createEnterFocusChain } from '../utils/enterFocusChain';
 import {
   defaultDocDateInFinYear,
@@ -43,52 +46,53 @@ const LOT_HELP_COLUMNS_TRADER = [
 ];
 
 const VR_NO_HELP_COLUMNS = [
+  { key: 'vr_date_label', label: 'Vr.Date' },
   { key: 'vr_no', label: 'Vr.No', align: 'right' },
   { key: 'type', label: 'Type' },
   { key: 'dr_amt', label: 'Dr.Amt', align: 'right' },
   { key: 'cr_amt', label: 'Cr.Amt', align: 'right' },
-  { key: 'party_codes', label: 'Party' },
+  { key: 'party', label: 'Party' },
   { key: 'detail', label: 'Detail' },
 ];
 
-function groupCashVouchersForHelp(rawRows) {
-  const map = new Map();
-  for (const r of rawRows || []) {
-    const no = Number(r.VR_NO ?? r.vr_no ?? 0);
-    if (!no) continue;
-    const key = String(no);
-    if (!map.has(key)) {
-      map.set(key, {
-        _id: key,
+function formatHelpAmt(n) {
+  return (Number(n) || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function mapCashVoucherLinesForHelp(rawRows) {
+  return (rawRows || [])
+    .map((r, idx) => {
+      const no = Number(r.VR_NO ?? r.vr_no ?? 0);
+      if (!no) return null;
+      const ymd = toInputDateString(r.VR_DATE ?? r.vr_date);
+      const type = String(r.TYPE ?? r.type ?? 'N').trim() || 'N';
+      const trn = Number(r.TRN_NO ?? r.trn_no ?? idx + 1) || idx + 1;
+      const code = String(r.CODE ?? r.code ?? '').trim();
+      const name = String(r.NAME ?? r.name ?? '').trim();
+      return {
+        _id: `${ymd}|${no}|${type}|${trn}|${idx}`,
+        vr_date: ymd,
+        vr_date_label: toDisplayDate(ymd) || ymd,
         vr_no: no,
-        type: String(r.TYPE ?? r.type ?? 'N').trim() || 'N',
-        dr_amt: 0,
-        cr_amt: 0,
-        parties: new Set(),
-        detail: '',
-      });
-    }
-    const g = map.get(key);
-    g.dr_amt += Number(r.DR_AMT ?? r.dr_amt ?? 0) || 0;
-    g.cr_amt += Number(r.CR_AMT ?? r.cr_amt ?? 0) || 0;
-    const code = String(r.CODE ?? r.code ?? '').trim();
-    if (code) g.parties.add(code);
-    if (!g.detail) {
-      const d = String(r.DETAIL ?? r.detail ?? '').trim();
-      if (d) g.detail = d.slice(0, 50);
-    }
-  }
-  return [...map.values()]
-    .map((g) => ({
-      _id: g._id,
-      vr_no: g.vr_no,
-      type: g.type,
-      dr_amt: g.dr_amt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      cr_amt: g.cr_amt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      party_codes: [...g.parties].join(', ').slice(0, 80),
-      detail: g.detail,
-    }))
-    .sort((a, b) => a.vr_no - b.vr_no);
+        type,
+        trn_no: trn,
+        dr_amt: formatHelpAmt(r.DR_AMT ?? r.dr_amt),
+        cr_amt: formatHelpAmt(r.CR_AMT ?? r.cr_amt),
+        party: [code, name].filter(Boolean).join(' '),
+        detail: String(r.DETAIL ?? r.detail ?? '').trim(),
+      };
+    })
+    .filter(Boolean)
+    .sort(
+      (a, b) =>
+        String(b.vr_date).localeCompare(String(a.vr_date)) || b.vr_no - a.vr_no || a.trn_no - b.trn_no
+    );
+}
+
+function filterVoucherHelpRowsByDate(rows, dateYmd) {
+  const ymd = String(dateYmd || '').trim();
+  if (!ymd) return Array.isArray(rows) ? rows : [];
+  return (rows || []).filter((row) => String(row.vr_date || '') === ymd);
 }
 
 function emptyLine(key = 1, defaultVDate = '') {
@@ -243,6 +247,10 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   const [gridHelp, setGridHelp] = useState(null);
+  const [printPreviewFormat, setPrintPreviewFormat] = useState('');
+  const [helpDateYmd, setHelpDateYmd] = useState('');
+  const [helpVrNo, setHelpVrNo] = useState('');
+  const helpDateInputRef = useRef(null);
   const [activeLine, setActiveLine] = useState(0);
   const [billAdjustOpen, setBillAdjustOpen] = useState(false);
   const [pendingOpen, setPendingOpen] = useState(false);
@@ -457,18 +465,21 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
       active.blur();
       await new Promise((r) => window.setTimeout(r, 0));
     }
-    const oracleDt = toOracleDate(vrDate);
-    if (!oracleDt) {
-      setStatus('Enter full voucher date (dd/mm/yyyy) before browsing vouchers.');
+    const sDate = toOracleDate(fyMinYmd) || toOracleDate(vrDate);
+    const eDate = toOracleDate(fyMaxYmd) || toOracleDate(vrDate);
+    if (!sDate || !eDate) {
+      setStatus('Financial year dates are required before browsing vouchers.');
       return;
     }
-    const dateLabel = toDisplayDate(vrDate) || oracleDt;
+    setHelpDateYmd(vrDate || '');
+    setHelpVrNo(String(vrNo ?? '').trim());
     setGridHelp({
       type: 'vrno',
-      title: `${cfg.voucherKindLabel.replace(/^./, (c) => c.toUpperCase())}s — ${dateLabel}`,
-      hint: `Vr.Date ${dateLabel} · Enter or double-click to load · Esc close`,
+      title: `${cfg.voucherKindLabel.replace(/^./, (c) => c.toUpperCase())}s`,
+      hint: 'All entries · enter Date to list that date, Date and Vr.No to load, or pick a row · Esc close',
       columns: VR_NO_HELP_COLUMNS,
       rows: [],
+      allRows: [],
       loading: true,
       error: '',
     });
@@ -478,19 +489,20 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
           comp_code: compCode,
           comp_uid: compUid,
           vr_type: VR_TYPE,
-          s_date: oracleDt,
-          e_date: oracleDt,
+          s_date: sDate,
+          e_date: eDate,
         },
         withCredentials: true,
-        timeout: 30000,
+        timeout: 60000,
       });
-      const rows = groupCashVouchersForHelp(Array.isArray(res.data) ? res.data : []);
+      const rows = mapCashVoucherLinesForHelp(Array.isArray(res.data) ? res.data : []);
       setGridHelp((prev) =>
         prev?.type === 'vrno'
           ? {
               ...prev,
               loading: false,
               rows,
+              allRows: rows,
             }
           : prev
       );
@@ -888,13 +900,16 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
   }, [cfg.hideCbHeader]);
 
   const tryLoadExistingVoucher = useCallback(
-    async (noRaw, { quiet = false, focusCashIfNew = false } = {}) => {
+    async (noRaw, { quiet = false, focusCashIfNew = false, dateYmd = '' } = {}) => {
       const no = String(noRaw ?? '').trim();
-      const oracleDt = toOracleDate(vrDate);
+      const dateForLoad = dateYmd || vrDate;
+      const oracleDt = toOracleDate(dateForLoad);
       if (!no || !oracleDt) {
         if (!quiet) setStatus('Enter voucher date and Vr. No.');
         return false;
       }
+      if (dateYmd && dateYmd !== vrDate) setVrDate(dateYmd);
+      if (String(vrNo ?? '').trim() !== no) setVrNo(no);
       const lookupKey = `${oracleDt}|${no}`;
       if (lookupKey === lastVrLookupRef.current) {
         if (focusCashIfNew && saveMode !== 'edit' && !cfg.hideCbHeader) focusField('hdr-cash');
@@ -923,7 +938,7 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
         lastVrLookupRef.current = lookupKey;
         if (err.response?.status === 404) {
           if (!quiet) {
-            setStatus(`No saved voucher ${no} on ${toDisplayDate(vrDate) || oracleDt}.`);
+            setStatus(`No saved voucher ${no} on ${toDisplayDate(dateForLoad) || oracleDt}.`);
           }
           if (focusCashIfNew && !cfg.hideCbHeader) focusField('hdr-cash');
           else if (focusCashIfNew) focusField(firstLineCodeKey);
@@ -935,8 +950,54 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
         setBusy(false);
       }
     },
-    [apiBase, applyLoaded, compCode, compUid, focusField, saveMode, vrDate]
+    [apiBase, applyLoaded, compCode, compUid, focusField, saveMode, vrDate, vrNo]
   );
+
+  const loadVoucherFromHelpLookup = async (dateYmd = helpDateYmd, noRaw = helpVrNo) => {
+    const ymd = String(dateYmd || '').trim();
+    const no = String(noRaw ?? '').trim();
+    if (toOracleDate(ymd) && !no) {
+      setHelpDateYmd(ymd);
+      setGridHelp((prev) => {
+        if (prev?.type !== 'vrno') return prev;
+        const allRows = Array.isArray(prev.allRows) ? prev.allRows : prev.rows || [];
+        const rows = filterVoucherHelpRowsByDate(allRows, ymd);
+        return {
+          ...prev,
+          rows,
+          error: '',
+          hint: `Entries on ${toDisplayDate(ymd) || ymd} · enter Vr.No to load, or pick a row · Esc close`,
+        };
+      });
+      return;
+    }
+    if (!toOracleDate(ymd) && !no) {
+      setGridHelp((prev) => {
+        if (prev?.type !== 'vrno') return prev;
+        const allRows = Array.isArray(prev.allRows) ? prev.allRows : prev.rows || [];
+        return {
+          ...prev,
+          rows: allRows,
+          error: '',
+          hint: 'All entries · enter Date to list that date, Date and Vr.No to load, or pick a row · Esc close',
+        };
+      });
+      return;
+    }
+    if (!toOracleDate(ymd) || !no) {
+      setGridHelp((prev) =>
+        prev?.type === 'vrno' ? { ...prev, error: 'Enter Date, then Load. Add Vr.No to open that voucher.' } : prev
+      );
+      return;
+    }
+    fetchNoGenRef.current += 1;
+    vrNoUserSetRef.current = true;
+    lastVrLookupRef.current = '';
+    setVrDate(ymd);
+    setVrNo(no);
+    setGridHelp(null);
+    await tryLoadExistingVoucher(no, { quiet: false, dateYmd: ymd });
+  };
 
   const loadVoucherByNo = useCallback(
     async (noRaw) => {
@@ -1491,9 +1552,12 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
   const canEditLoaded = saveMode === 'edit' && uiLocked && Boolean(vrNo);
   const canDeleteLoaded = canEditLoaded;
   const canPrint = Boolean(toOracleDate(vrDate) && Number(vrNo) > 0);
+  const isCashVoucher = VR_TYPE === 'CV';
+  const canPrintVoucher = canPrint && !(isCashVoucher && isReceiptVoucher);
+  const canPrintReceipt = canPrint && isCashVoucher && isReceiptVoucher;
 
   const runVoucherPrint = useCallback(
-    async (fn) => {
+    async (fn, format) => {
       try {
         setBusy(true);
         await fn(apiBase, {
@@ -1504,6 +1568,7 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
           vrNo,
           formData,
           userName,
+          format,
         });
       } catch (err) {
         const msg = err.response?.data?.error || err.message || 'Print failed';
@@ -1518,79 +1583,92 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
 
   return (
     <div className="voucher-entry-form">
-      <div className="voucher-entry-form__toolbar voucher-entry-form__toolbar--vfp">
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
+      <GfasToolbar className="pb-entry-toolbar pb-entry-toolbar--single voucher-entry-form__toolbar voucher-entry-form__toolbar--vfp">
+        <GfasToolbarBtn
+          icon="add"
+          label="New"
           disabled={disabled || !newEnabled}
           onClick={resetNew}
           title={`Start a new ${cfg.voucherKindLabel}`}
-        >
-          New
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
+        />
+        <GfasToolbarBtn
+          icon="edit"
+          label="Edit"
           disabled={disabled || !canEditLoaded}
           onClick={handleEdit}
           title="Unlock loaded voucher for changes"
-        >
-          Edit
-        </button>
-        <button
-          type="button"
-          className="btn btn-danger btn-sm"
+        />
+        <GfasToolbarBtn
+          icon="delete"
+          label="Delete"
+          variant="danger"
           disabled={disabled || !canDeleteLoaded}
           onClick={handleDelete}
           title="Delete loaded voucher"
-        >
-          Delete
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm voucher-entry-form__list-btn"
-          disabled={disabled}
-          onClick={() => void openVrNoHelp()}
-          title={`Browse ${cfg.voucherKindLabel}s on Vr. Date (mobile / no F1)`}
-        >
-          List
-        </button>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
+        />
+        <GfasToolbarBtn
+          icon="save"
+          label={busy ? 'Saving…' : 'Save'}
+          variant="primary"
+          className="pb-entry-toolbar__save"
           disabled={disabled || readOnly || !totals.hasAmount || (cfg.balanceMode === 'balanced' && !totals.balanced)}
           onClick={handleSave}
-        >
-          {busy ? 'Saving…' : 'Save'}
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
+        />
+        {typeof onBack === 'function' ? (
+          <GfasToolbarBtn
+            icon="back"
+            label="Back"
+            disabled={disabled}
+            onClick={onBack}
+            title="Return to voucher menu"
+          />
+        ) : null}
+        <GfasToolbarBtn
+          icon="list"
+          label="List"
+          className="voucher-entry-form__list-btn"
+          disabled={disabled}
+          onClick={() => void openVrNoHelp()}
+          title={`Browse all ${cfg.voucherKindLabel}s`}
+        />
+        <GfasToolbarBtn
+          label="Load"
           disabled={disabled}
           onClick={() => loadVoucher()}
           title="Fetch saved voucher for current Vr. Date + Vr. No. (same as picking from List)"
-        >
-          Load
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary btn-sm"
+        />
+        <GfasToolbarBtn
+          icon="refresh"
+          label="Refresh"
           disabled={disabled}
           onClick={() => void handleRefresh()}
           title="Clear form — enable New for next voucher"
-        >
-          Refresh
-        </button>
+        />
         {typeof onOpenChecklist === 'function' ? (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm voucher-entry-form__checklist-btn"
+          <GfasToolbarBtn
+            icon="checklist"
+            label="Checklist"
+            className="voucher-entry-form__checklist-btn"
             disabled={disabled}
             onClick={onOpenChecklist}
             title={`Open ${cfg.voucherKindLabel} checklist report`}
-          >
-            Checklist
-          </button>
+          />
+        ) : null}
+        <GfasToolbarBtn
+          icon="print"
+          label="Voucher Print"
+          disabled={disabled || !canPrintVoucher}
+          onClick={() => setPrintPreviewFormat('voucher')}
+          title="Preview this voucher, then Print, PDF, WhatsApp, or Excel"
+        />
+        {isCashVoucher ? (
+          <GfasToolbarBtn
+            icon="print"
+            label="Receipt Print"
+            disabled={disabled || !canPrintReceipt}
+            onClick={() => setPrintPreviewFormat('receipt')}
+            title="Preview cash receipt, then Print, PDF, WhatsApp, or Excel"
+          />
         ) : null}
         <ReportExportMenu
           className="voucher-entry-form__export-menu"
@@ -1600,25 +1678,14 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
           printDisabled={disabled || !canPrint}
           pdfDisabled={disabled || !canPrint}
           whatsAppDisabled={disabled || !canPrint}
-          onPrint={() => void runVoucherPrint(printVoucherBrowser)}
-          onPdf={() => void runVoucherPrint(exportVoucherPdf)}
-          onWhatsApp={() => void runVoucherPrint(shareVoucherWhatsApp)}
+          onPrint={() => setPrintPreviewFormat(isReceiptVoucher && isCashVoucher ? 'receipt' : 'voucher')}
+          onPdf={() => void runVoucherPrint(exportVoucherPdf, isReceiptVoucher && isCashVoucher ? 'receipt' : 'voucher')}
+          onWhatsApp={() => void runVoucherPrint(shareVoucherWhatsApp, isReceiptVoucher && isCashVoucher ? 'receipt' : 'voucher')}
         />
         <span className={`voucher-entry-form__mode voucher-entry-form__mode--${saveMode}`}>
           {uiLocked ? (saveMode === 'edit' ? 'View' : 'New') : saveMode === 'edit' ? 'Edit' : 'New'}
         </span>
-        {typeof onBack === 'function' ? (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm voucher-entry-form__back-btn"
-            disabled={disabled}
-            onClick={onBack}
-            title="Return to voucher menu"
-          >
-            Back
-          </button>
-        ) : null}
-      </div>
+      </GfasToolbar>
 
       <div className="voucher-entry-form__header voucher-entry-form__header--vfp">
         <label className="voucher-entry-form__field">
@@ -2237,17 +2304,71 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
         rows={gridHelp?.rows || []}
         loading={gridHelp?.loading}
         error={gridHelp?.error}
+        toolbar={
+          gridHelp?.type === 'vrno' ? (
+            <div className="voucher-help-modal__lookup">
+              <label>
+                Date
+                <VoucherDmyDateInput
+                  className="form-input"
+                  valueYmd={helpDateYmd}
+                  minYmd={fyMinYmd}
+                  maxYmd={fyMaxYmd}
+                  inputRef={helpDateInputRef}
+                  onChangeYmd={setHelpDateYmd}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const ymd = parseDmyDisplay(e.target.value) || helpDateYmd;
+                      void loadVoucherFromHelpLookup(ymd, helpVrNo);
+                    }
+                  }}
+                />
+              </label>
+              <label>
+                Vr.No
+                <input
+                  className="form-input"
+                  inputMode="numeric"
+                  value={helpVrNo}
+                  onChange={(e) => setHelpVrNo(e.target.value.replace(/\D/g, ''))}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      void loadVoucherFromHelpLookup();
+                    }
+                  }}
+                />
+              </label>
+              <button
+                type="button"
+                className="btn btn-sm btn-primary"
+                onClick={() => {
+                  const typed = helpDateInputRef.current?.value;
+                  const ymd = parseDmyDisplay(typed) || helpDateYmd;
+                  void loadVoucherFromHelpLookup(ymd, helpVrNo);
+                }}
+              >
+                Load
+              </button>
+            </div>
+          ) : null
+        }
         onClose={() => setGridHelp(null)}
         onSelect={(row) => {
           if (gridHelp?.type === 'vrno') {
             fetchNoGenRef.current += 1;
             vrNoUserSetRef.current = true;
             const no = String(row.vr_no ?? '').trim();
+            const dateYmd = String(row.vr_date ?? '').trim();
             const t = String(row.type ?? 'N').trim().slice(0, 1).toUpperCase() || 'N';
             setReceiptType(t);
+            if (dateYmd) setVrDate(dateYmd);
             setVrNo(no);
             setGridHelp(null);
-            void loadVoucherByNo(no);
+            void tryLoadExistingVoucher(no, { quiet: false, dateYmd });
             return;
           }
           if (!gridHelp?.lineKey) return;
@@ -2305,6 +2426,22 @@ export default function CashVoucherEntryForm({ apiBase, formData, userName, onBa
           onClose={() => setAccountHelp(null)}
         />
       )}
+
+      <VoucherPrintModal
+        open={Boolean(printPreviewFormat)}
+        apiBase={apiBase}
+        format={printPreviewFormat || 'voucher'}
+        printCtx={{
+          compCode,
+          compUid,
+          vrType: VR_TYPE,
+          vrDate,
+          vrNo,
+          formData,
+          userName,
+        }}
+        onClose={() => setPrintPreviewFormat('')}
+      />
     </div>
   );
 }

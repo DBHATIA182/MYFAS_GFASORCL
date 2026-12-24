@@ -153,7 +153,7 @@ export default function Slide84SetSaleExp({ apiBase, formData, userName, onPrev,
         <h2 className="sale-bill-page__title">Set Sale Exp.</h2>
         <p className="form-error">{err || 'Access denied (F5).'}</p>
         <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back
+          Back
         </button>
       </div>
     );

@@ -311,7 +311,7 @@ export default function Slide56CompleteLedgerReport({ apiBase, onPrev, onReset, 
             <ReportToolbarActions
               reportId="complete-ledger"
               onBack={() => setVoucherRows(null)}
-              backLabel="← Back to complete ledger"
+              backLabel="Back"
               showPdf={false}
               showWhatsApp={false}
               onExcel={() => {
@@ -340,14 +340,6 @@ export default function Slide56CompleteLedgerReport({ apiBase, onPrev, onReset, 
             <ReportTable data={voucherRows} type="ledger-voucher" />
           </div>
 
-          <div className="button-group">
-            <button type="button" onClick={() => setVoucherRows(null)} className="btn btn-secondary">
-              ← Back to complete ledger
-            </button>
-            <button type="button" onClick={closeReport} className="btn btn-secondary">
-              ← Back
-            </button>
-          </div>
           {saleBillModal}
         </div>
       );
@@ -415,11 +407,6 @@ export default function Slide56CompleteLedgerReport({ apiBase, onPrev, onReset, 
           })}
         </div>
 
-        <div className="button-group complete-ledger-report-actions">
-          <button type="button" onClick={closeReport} className="btn btn-secondary">
-            ← Back
-          </button>
-        </div>
         {saleBillModal}
       </div>
     );
@@ -434,7 +421,7 @@ export default function Slide56CompleteLedgerReport({ apiBase, onPrev, onReset, 
         <h2>Complete Ledger</h2>
         <div className="toolbar-actions">
           <button type="button" onClick={onPrev} className="btn btn-secondary btn-toolbar-back">
-            ← Back
+            Back
           </button>
           <button
             type="submit"

@@ -571,7 +571,7 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
             <FasReportHeader
               className="fas-report-header--ledger-toolbar"
               title="Voucher entries"
-              backLabel="← Ledger"
+              backLabel="Back"
               onBack={() => setVoucherRows(null)}
               rightSlot={
                 <SessionToolbarChrome
@@ -626,10 +626,10 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
 
           <div className="fas-ledger-footer fas-ledger-footer--mobile-only">
             <button type="button" className="fas-btn fas-btn--outline" onClick={() => setVoucherRows(null)}>
-              ← Back to ledger
+              Back
             </button>
             <button type="button" className="fas-btn fas-btn--outline" onClick={closeReport}>
-              ← Parameters
+              Back
             </button>
           </div>
           {saleBillModal}
@@ -794,7 +794,7 @@ export default function Slide5({ apiBase, onPrev, onReset, formData, viewMode = 
 
         <div className="fas-ledger-footer fas-ledger-footer--mobile-only">
           <button type="button" className="fas-btn fas-btn--outline" onClick={closeReport}>
-            ← Parameters
+            Back
           </button>
         </div>
         {saleBillModal}

@@ -353,7 +353,7 @@ export default function DcNoteEinvDirectModal({
             </button>
           ) : (
             <button type="button" className="btn btn-secondary" onClick={onClose} disabled={busy}>
-              Quit
+              Close
             </button>
           )}
           <button type="button" className="btn btn-primary" onClick={() => void handlePrimary()} disabled={!canAct}>

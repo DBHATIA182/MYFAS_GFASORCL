@@ -244,7 +244,7 @@ export default function Slide30TrialBalanceSummary({ apiBase, formData, onPrev, 
         <div className="report-toolbar">
           <h2>Voucher entries</h2>
           <button type="button" className="btn btn-toolbar-back" onClick={() => setViewMode(VIEW.LEDGER)}>
-            ← Ledger
+            Back
           </button>
         </div>
         <ReportTable data={drill.voucherRows} type="ledger-voucher" />
@@ -282,7 +282,7 @@ export default function Slide30TrialBalanceSummary({ apiBase, formData, onPrev, 
         billPrintOpen={drill.billPrintOpen}
         setBillPrintOpen={drill.setBillPrintOpen}
         billPrintParams={drill.billPrintParams}
-        secondaryBackLabel="← Annexure detail"
+        secondaryBackLabel="Back"
         onSecondaryBack={() => setViewMode(VIEW.DETAIL)}
       />
     );

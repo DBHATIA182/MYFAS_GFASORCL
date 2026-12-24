@@ -23,7 +23,7 @@ export default class MasterSlideErrorBoundary extends React.Component {
           <h2 className="sale-bill-page__title">Screen could not open</h2>
           <p className="deploy-update-msg deploy-update-msg--err">{String(error?.message || error)}</p>
           <button type="button" className="btn btn-secondary" onClick={() => this.props.onMenu?.()}>
-            ← Back to menu
+            Back
           </button>
         </div>
       );

@@ -333,12 +333,6 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
           {rows.length === 0 ? <p className="stock-sum-empty">No rows returned.</p> : null}
         </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setShowReport(false)}>
-            ← Back
-          </button>
-        </div>
-
         {detailOpen ? (
           <div
             className="sale-bill-modal-backdrop sale-bill-print-backdrop stock-sum-detail-backdrop"
@@ -484,7 +478,7 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
       <form onSubmit={handleSubmit} className="report-form">
         <div className="button-group button-group--form-top">
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+            Back
           </button>
           <button type="submit" className="btn btn-primary" disabled={loading}>
             {loading ? 'Loading…' : 'Run'}
@@ -513,15 +507,6 @@ export default function Slide9({ apiBase, formData, onPrev, onReset }) {
             onChange={(e) => setGodCode(e.target.value)}
             autoComplete="off"
           />
-        </div>
-
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Loading…' : 'Run'}
-          </button>
         </div>
       </form>
     </div>

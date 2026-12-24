@@ -446,11 +446,6 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
           <ReportTable data={reportData} type="sale-list" onSaleBillClick={openSaleBill} saleListSortMode={saleSortMode} />
         </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setShowReport(false)}>
-            ← Back
-          </button>
-        </div>
         </div>
       </div>
     );
@@ -779,17 +774,6 @@ export default function Slide8({ apiBase, formData, onPrev, onReset, viewMode = 
             ) : null}
           </div>
         </div>
-
-        {!isDesktopView ? (
-          <div className="button-group">
-            <button type="button" className="btn btn-secondary" onClick={onPrev}>
-              ← Back
-            </button>
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Loading…' : 'Run'}
-            </button>
-          </div>
-        ) : null}
       </form>
     </SaleListFormShell>
   );

@@ -197,7 +197,7 @@ export default function SalesOrderPrintModal({
               <button type="button" className="btn btn-sm" disabled={loading} onClick={() => void runEntryExcel()}>
                 Excel
               </button>
-              <button type="button" className="btn btn-sm" onClick={onClose}>Quit</button>
+              <button type="button" className="btn btn-sm" onClick={onClose}>Close</button>
             </div>
             {error ? <p className="purchase-order-print-modal__error">{error}</p> : null}
             {exportErr ? <p className="purchase-order-print-modal__error">{exportErr}</p> : null}
@@ -224,7 +224,7 @@ export default function SalesOrderPrintModal({
                 <button type="button" className="btn btn-sm" disabled={!canExport}
                   onClick={() => void runExport(printSalesOrderBrowser)}>Print</button>
                 <button type="button" className="btn btn-sm" onClick={() => setStep('entry')}>Back</button>
-                <button type="button" className="btn btn-sm" onClick={onClose}>Quit</button>
+                <button type="button" className="btn btn-sm" onClick={onClose}>Close</button>
               </div>
             </div>
             {exportErr ? <p className="purchase-order-print-modal__error">{exportErr}</p> : null}

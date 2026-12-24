@@ -5,13 +5,62 @@ import { utilitiesMenuItemsForReportConfig } from './utilitiesModuleConfig';
 import { incomeTaxMenuItemsForReportConfig } from './incomeTaxModuleConfig';
 import { otherReportsMenuItemsForReportConfig } from './otherReportsModuleConfig';
 import {
+  findTransactionModuleItem,
   productionMenuItemsForReportConfig,
-  voucherTransactionMenuItemsForReportConfig,
   purchaseTransactionMenuItemsForReportConfig,
   salesRootMenuItemsForReportConfig,
   saleTransactionMenuItemsForReportConfig,
 } from './transactionModuleConfig';
-import { voucherBooksMenuItemsForReportConfig } from './voucherBooksModuleConfig';
+import { findVoucherBooksModuleItem } from './voucherBooksModuleConfig';
+
+const VOUCHER_LIST_MENU_ITEM = {
+  id: 'voucher-list',
+  title: 'Voucher Checklist',
+  shortTitle: 'Voucher Checklist',
+  description: 'Find vouchers — all types',
+};
+
+/** Vouchers screen order: entry, checklist, then cash, bank, and journal books. */
+const VOUCHER_MENU_ORDER = [
+  'cash-voucher-entry',
+  'bank-voucher-entry',
+  'journal-voucher-entry',
+  'voucher-list',
+  'cash-book',
+  'cash-book-sum',
+  'cash-flow',
+  'cash-flow-monthly',
+  'bank-book',
+  'bank-book-sum',
+  'bank-statement',
+  'bank-reconc',
+  'journal-book',
+  'journal-book-sum',
+  'day-book',
+];
+
+function voucherMenuItemsForReportConfig() {
+  return VOUCHER_MENU_ORDER.map((id) => {
+    if (id === 'voucher-list') return VOUCHER_LIST_MENU_ITEM;
+    const entry = findTransactionModuleItem(id);
+    if (entry) {
+      return {
+        id: entry.id,
+        title: entry.title,
+        shortTitle: entry.shortTitle,
+        description: entry.implemented ? entry.description : `${entry.description} · Web UI pending`,
+      };
+    }
+    const book = findVoucherBooksModuleItem(id);
+    if (!book) return null;
+    return {
+      id: book.id,
+      title: book.title,
+      shortTitle: book.shortTitle,
+      description: book.description,
+    };
+  }).filter(Boolean);
+}
 
 export const REPORT_MENU = [
   {
@@ -140,10 +189,7 @@ export const REPORT_MENU = [
     subtitle: 'Purchase bills, orders, inward & notes (VFP purchasere menu)',
     tileColor: '#e74c3c',
     itemsSectionTitle: 'Screens',
-    items: [
-      { id: 'purchase-list', title: 'Purchase List', shortTitle: 'Purchase List', description: 'Purchase bill checklist' },
-      ...purchaseTransactionMenuItemsForReportConfig(),
-    ],
+    items: purchaseTransactionMenuItemsForReportConfig(),
   },
   {
     id: 'voucher-module',
@@ -154,11 +200,7 @@ export const REPORT_MENU = [
     subtitle: 'Cash, bank & journal vouchers (VFP transactio voucher menus)',
     tileColor: '#374151',
     itemsSectionTitle: 'Screens',
-    items: [
-      { id: 'voucher-list', title: 'Voucher Checklist', shortTitle: 'Voucher Checklist', description: 'Find vouchers — all types' },
-      ...voucherBooksMenuItemsForReportConfig(),
-      ...voucherTransactionMenuItemsForReportConfig(),
-    ],
+    items: voucherMenuItemsForReportConfig(),
   },
   {
     id: 'production-module',

@@ -957,7 +957,7 @@ export default function DispatchChallanEntryForm({ apiBase, formData, userName, 
         <div className="purchase-order-form__denied">
           <p className="deploy-update-msg deploy-update-msg--err">{permErr || 'Access Denied (DCHALAN / F11).'}</p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
-            Close
+            Back
           </button>
         </div>
       ) : null}
@@ -990,7 +990,7 @@ export default function DispatchChallanEntryForm({ apiBase, formData, userName, 
                 ChkList
               </button>
               <button type="button" className="btn btn-sm" onClick={onBack} disabled={busy}>
-                Close
+                Back
               </button>
               {mode !== 'view' && (
                 <span className={`voucher-entry-form__mode voucher-entry-form__mode--${mode}`}>

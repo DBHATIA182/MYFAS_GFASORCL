@@ -406,7 +406,7 @@ export default function SalesOrderChecklistModal({
               <button type="button" className="btn btn-sm btn-primary" onClick={() => void runChecklist()} disabled={loading}>
                 {loading ? 'Loading…' : 'Proceed'}
               </button>
-              <button type="button" className="btn btn-sm" onClick={onClose}>Quit</button>
+              <button type="button" className="btn btn-sm" onClick={onClose}>Close</button>
             </div>
             {error ? <p className="purchase-order-checklist-modal__error">{error}</p> : null}
           </div>
@@ -429,7 +429,7 @@ export default function SalesOrderChecklistModal({
                 <button type="button" className="btn btn-sm" disabled={!rows.length}
                   onClick={() => void runExport(() => printSalesOrderChecklist(apiRoot, exportCtx))}>Print</button>
                 <button type="button" className="btn btn-sm" onClick={() => setStep('entry')}>Back</button>
-                <button type="button" className="btn btn-sm" onClick={onClose}>Quit</button>
+                <button type="button" className="btn btn-sm" onClick={onClose}>Close</button>
               </div>
             </div>
             {exportErr ? <p className="purchase-order-checklist-modal__error">{exportErr}</p> : null}

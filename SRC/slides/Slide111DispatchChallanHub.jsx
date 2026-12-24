@@ -11,6 +11,11 @@ export default function Slide111DispatchChallanHub({ formData, userName, onPrev,
     <div className="slide voucher-entry-hub voucher-entry-hub--sales">
       <div className="voucher-entry-hub__shell">
         <header className="voucher-entry-hub__head">
+          <div className="voucher-entry-hub__toolbar">
+            <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+              Back
+            </button>
+          </div>
           <h2 className="voucher-entry-hub__title">{moduleMeta?.title || 'Dispatch Challan'}</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId="dispatch-challan" />
         </header>
@@ -42,12 +47,6 @@ export default function Slide111DispatchChallanHub({ formData, userName, onPrev,
             </div>
           </section>
         </div>
-
-        <footer className="voucher-entry-hub__foot">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back to Sales
-          </button>
-        </footer>
       </div>
     </div>
   );

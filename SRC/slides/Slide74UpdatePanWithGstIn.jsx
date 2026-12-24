@@ -178,6 +178,11 @@ export default function Slide74UpdatePanWithGstIn({ apiBase, formData, userName,
         <h2 className="sale-bill-page__title inttrf-screen__title">Update Pan With GstIn</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="update-pan-with-gstin" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={busy}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
       {blocked ? <p className="form-error inttrf-screen__error">You do not have permission to run this utility.</p> : null}
@@ -263,9 +268,6 @@ export default function Slide74UpdatePanWithGstIn({ apiBase, formData, userName,
 
         <div className="inttrf-screen__footer-panel panpgst-screen__footer">
           <div className="inttrf-screen__footer-toolbar panpgst-screen__footer-toolbar">
-            <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev} disabled={busy}>
-              Quit
-            </button>
             <div className="panpgst-screen__footer-actions">
               <button type="button" className="btn btn-primary inttrf-btn" onClick={handleList} disabled={busy || blocked}>
                 {previewing ? 'Loading…' : 'Proceed'}

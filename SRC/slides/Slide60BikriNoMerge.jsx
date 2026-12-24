@@ -285,7 +285,7 @@ export default function Slide60BikriNoMerge({ apiBase, formData, userName, onPre
               {merging ? 'Merging…' : 'Proceed'}
             </button>
             <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev}>
-              Quit
+              Back
             </button>
           </div>
         </div>

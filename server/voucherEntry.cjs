@@ -1155,19 +1155,75 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
     };
   }
 
-  /** Print payload — voucher slip or cash/bank receipt (type R). */
-  async function fetchVoucherPrint(comp_code, comp_uid, vr_type, vr_date, vr_no) {
+  async function lookupReceiptBill(comp_code, comp_uid, code, billDate, billNo, bType) {
+    const cc = Number(comp_code) || 0;
+    const bdt = parseDateOnly(billDate);
+    if (!cc || !normCode(code) || !bdt) return { bill_amt: 0, bk_code: '', b_name: '' };
+    const sql = `
+      SELECT MAX(TRIM(A.BK_CODE)) AS BK_CODE,
+             SUM(NVL(A.DR_AMT, 0) - NVL(A.CR_AMT, 0)) AS BILL_AMT,
+             MAX(TRIM(B.NAME)) AS B_NAME
+        FROM BILLS A
+        LEFT JOIN MASTER B
+          ON A.COMP_CODE = B.COMP_CODE
+         AND TRIM(A.BK_CODE) = TRIM(B.CODE)
+       WHERE A.COMP_CODE = :comp_code
+         AND TRIM(A.CODE) = TRIM(:code)
+         AND A.BILL_DATE = :bill_date
+         AND NVL(A.BILL_NO, 0) = :bill_no
+         AND NVL(TRIM(A.B_TYPE), 'X') = :b_type
+         AND TRIM(A.VR_TYPE) IN ('SL', 'ST', 'CN', 'OP')`;
+    try {
+      const rows = await runQuery(
+        sql,
+        {
+          comp_code: cc,
+          code: normCode(code),
+          bill_date: bdt,
+          bill_no: Number(billNo) || 0,
+          b_type: String(bType || '').trim() || 'X',
+        },
+        comp_uid
+      );
+      const r = rows?.[0] || {};
+      return {
+        bill_amt: num(r.BILL_AMT ?? r.bill_amt),
+        bk_code: normCode(r.BK_CODE ?? r.bk_code),
+        b_name: String(r.B_NAME ?? r.b_name ?? '').trim(),
+      };
+    } catch (err) {
+      if (/table or view does not exist|invalid identifier/i.test(String(err?.message || ''))) {
+        return { bill_amt: 0, bk_code: '', b_name: '' };
+      }
+      throw err;
+    }
+  }
+
+  /** Print payload — VFP VOUPNT (type N) or receipt.prg (type R). */
+  async function fetchVoucherPrint(comp_code, comp_uid, vr_type, vr_date, vr_no, format) {
     const data = await loadVoucher(comp_code, comp_uid, vr_type, vr_date, vr_no, { lightweight: false });
     const h = data.header || {};
     const vt = normCode(vr_type);
     const mtype = normType(h.type);
-    const isReceipt = mtype === 'R' && (vt === 'CV' || vt === 'BV');
-    const cbCode = normCode(h.cb_code);
-
-    let gridLines = Array.isArray(data.lines) ? [...data.lines] : [];
-    if (cbCode && vt !== 'JV') {
-      gridLines = gridLines.filter((ln) => normCode(ln.code) !== cbCode);
+    const want = String(format || '').trim().toLowerCase();
+    if (want === 'voucher' && mtype === 'R') {
+      const err = new Error('This is a receipt voucher. Use Receipt Print.');
+      err.status = 400;
+      throw err;
     }
+    if (want === 'receipt' && mtype !== 'R') {
+      const err = new Error('Receipt Print is for receipt vouchers. Set (R)eceipt to R.');
+      err.status = 400;
+      throw err;
+    }
+    const isReceipt = want === 'receipt' || (want !== 'voucher' && mtype === 'R' && (vt === 'CV' || vt === 'BV'));
+    if (isReceipt && vt !== 'CV' && vt !== 'BV') {
+      const err = new Error('Receipt Print is available on cash vouchers.');
+      err.status = 400;
+      throw err;
+    }
+
+    const gridLines = Array.isArray(data.lines) ? [...data.lines] : [];
 
     const voucherLines = gridLines.map((ln) => {
       const dr = num(ln.dr_amt);
@@ -1179,7 +1235,8 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
         code,
         name,
         detail,
-        particulars: formatVoucherPrintParticulars(code, name, detail),
+        chq_no: String(ln.chq_no ?? '').trim(),
+        particulars: detail || formatVoucherPrintParticulars(code, name, detail),
         dr_amt: dr,
         cr_amt: cr,
         dc_code: normCode(ln.dc_code),
@@ -1195,6 +1252,7 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
 
     let receiptLines = [];
     let party = null;
+    let receiptCr = 0;
     if (isReceipt && gridLines.length) {
       const partyLine =
         gridLines.find((ln) => num(ln.cr_amt) > 0) ||
@@ -1203,23 +1261,45 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
       if (partyLine?.code) {
         party = await fetchMasterPartyBrief(comp_code, comp_uid, partyLine.code);
       }
-      receiptLines = gridLines
-        .filter((ln) => num(ln.dr_amt) !== 0 || num(ln.cr_amt) !== 0)
-        .map((ln) => {
-          const cash = Math.max(num(ln.dr_amt), num(ln.cr_amt));
-          const intAmt = num(ln.int_amt);
-          const cdAmt = num(ln.cd_amt);
-          const billAmt = Math.max(0, cash - intAmt);
-          return {
-            bill_date: formatDateOut(ln.bill_date || h.vr_date),
-            bill_no: Number(ln.bill_no ?? 0) || 0,
-            bill_amt: billAmt,
-            int_amt: intAmt,
-            cd_amt: cdAmt,
-            total: cash,
-            cash_received: cash,
-          };
+      for (const ln of gridLines) {
+        const cr = num(ln.cr_amt);
+        receiptCr += cr;
+        const bill = await lookupReceiptBill(
+          comp_code,
+          comp_uid,
+          ln.code,
+          ln.bill_date || h.vr_date,
+          ln.bill_no,
+          ln.b_type
+        );
+        const intAmt = num(ln.int_amt);
+        const billAmt = bill.bill_amt;
+        if (party && !party.b_name && bill.b_name) party = { ...party, b_name: bill.b_name };
+        receiptLines.push({
+          bill_date: formatDateOut(ln.bill_date || h.vr_date),
+          bill_no: Number(ln.bill_no ?? 0) || 0,
+          bill_amt: billAmt,
+          int_amt: intAmt,
+          cd_amt: num(ln.cd_amt),
+          total: billAmt + intAmt,
+          cash_received: cr,
+          b_name: bill.b_name,
         });
+      }
+      let trn = receiptLines.length;
+      while (receiptLines.length < 5) {
+        trn += 1;
+        receiptLines.push({
+          bill_date: '',
+          bill_no: '',
+          bill_amt: 0,
+          int_amt: 0,
+          cd_amt: 0,
+          total: 0,
+          cash_received: 0,
+          blank: true,
+        });
+      }
     }
 
     const docTitles = {
@@ -1241,7 +1321,11 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
       voucher_lines: voucherLines,
       receipt_lines: receiptLines,
       party,
-      totals: { dr: totalDr, cr: totalCr, amount: Math.max(totalDr, totalCr) },
+      totals: {
+        dr: totalDr,
+        cr: totalCr,
+        amount: isReceipt ? receiptCr : Math.max(totalDr, totalCr),
+      },
     };
   }
 
@@ -2439,7 +2523,7 @@ function createVoucherEntry({ runQuery, parseDateOnly, withCompTransaction }) {
         if (!comp_code || !vr_type || !vr_date || vr_no == null || vr_no === '') {
           return res.status(400).json({ error: 'comp_code, vr_type, vr_date, and vr_no are required' });
         }
-        const data = await fetchVoucherPrint(comp_code, comp_uid, vr_type, vr_date, vr_no);
+        const data = await fetchVoucherPrint(comp_code, comp_uid, vr_type, vr_date, vr_no, req.query.format);
         res.json(data);
       } catch (err) {
         const status = err.status || 500;

@@ -1,6 +1,6 @@
 # ========== DEV PC (E:\GFASORCL\APPTEST) — push changes to GitHub ==========
 cd E:\GFASORCL\APPTEST
-.\push-all-to-git.ps1 -CommitMessage "describe your change here"
+.\push-all-to-git.ps1 -CommitMessage "changes_24122026"
 
 # ========== CLIENT PC — one-time setup (Administrator) ==========
 cd E:\GFASORCL\APPTEST

@@ -306,7 +306,7 @@ export default function Slide58TrialDifference({
           Excel
         </button>
         <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          Quit
+          Back
         </button>
         {payload?.message ? <span className="trldif-screen__done">{payload.message}</span> : null}
       </div>

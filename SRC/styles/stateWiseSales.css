@@ -101,13 +101,13 @@
 .slide-21-state-wise .report-toolbar .toolbar-actions .btn-report-help,
 .slide-22-state-wise-purchase .report-toolbar .toolbar-actions .btn-report-help {
   flex: 0 1 auto;
-  height: auto !important;
-  min-height: 1.72rem !important;
-  max-height: none !important;
-  padding: 0.28rem 0.52rem !important;
-  font-size: 0.7rem !important;
-  font-weight: 700;
-  min-width: 6rem !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  padding: 0 0.55rem !important;
+  font-size: 0.72rem !important;
+  font-weight: 600;
+  min-width: 0 !important;
   max-width: none !important;
   border-radius: 7px !important;
   border: none;
@@ -362,7 +362,19 @@
   .slide-21-state-wise .report-toolbar .toolbar-actions .btn,
   .slide-22-state-wise-purchase .report-toolbar .toolbar-actions .btn {
     min-width: 0 !important;
-    padding: 0.62rem 0.45rem;
-    font-size: 0.8rem;
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 0.7rem !important;
+    font-size: 0.78rem !important;
   }
+}
+
+.app--mobile .slide-21-state-wise .report-toolbar .toolbar-actions .btn,
+.app--mobile .slide-22-state-wise-purchase .report-toolbar .toolbar-actions .btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 0.7rem !important;
+  font-size: 0.78rem !important;
 }

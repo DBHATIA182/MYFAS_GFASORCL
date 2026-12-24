@@ -893,22 +893,19 @@ export const REPORT_HELP = {
   'cash-voucher-entry': {
     title: 'Cash Voucher — Add/Edit/Delete',
     summary:
-      'Web cash voucher entry (type CV) with New, Save, Load, and Delete. Hub shortcuts open checklist, printing, receipts, and cash discount.',
+      'Web cash voucher entry (type CV) with New, Save, Load, Delete, Voucher Print, and Receipt Print.',
     sections: [
       section('Entry form', [
-        'Toolbar: New, Edit, Delete, Save, Load — matches VFP voucher form.',
+        'Toolbar: New, Edit, Delete, Save, Load, Checklist, Voucher Print, and Receipt Print.',
         'Header: Vr. Date, (R)eceipt type (N/R), Counter No., Vr. No., Pan, Cash A/c, A/c Bal., Tot.Cash.',
         'Grid columns: Sno, Code, Name, Val.Date, Lot No, Chq.No., Particulars, Bill Date, No., T, Dr/Cr, Int., C.D., Broker.',
         'Press Enter in any field to move to the next field (VFP-style).',
         'Receipt type R posts to HI_RECEIPT on save (new vouchers).',
       ]),
-      section('Actions', [
-        'Cash List — opens voucher checklist for type CV (live).',
-        'Cash Print — print cash vouchers (VFP voupnt CV).',
-        'Cash Receipt — receipt printing (VFP receipt CV).',
-        'Receipt Upd — update cash receipts.',
-        'Cash Rec List — cash receipt received list.',
-        'Cash Disc — cash discount list.',
+      section('Print', [
+        'Voucher Print — prints the current normal voucher (VFP voupnt, type N).',
+        'Receipt Print — prints the current receipt voucher (VFP receipt, type R).',
+        'Checklist stays on the toolbar.',
       ]),
       section('VFP', [
         'Entry form: DO FORM voucher WITH …,0,\'CV\' (F3).',

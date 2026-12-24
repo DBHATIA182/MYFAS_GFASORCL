@@ -205,6 +205,11 @@ export default function Slide64UnusedCostCentreCodes({ apiBase, formData, userNa
         <h2 className="sale-bill-page__title inttrf-screen__title">Unused Cost Centre Codes</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="unused-cost-centre-codes" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
       {blocked ? <p className="form-error inttrf-screen__error">You do not have permission to run this utility.</p> : null}
@@ -282,9 +287,6 @@ export default function Slide64UnusedCostCentreCodes({ apiBase, formData, userNa
                 disabled={deleting || blocked || !adminOk}
               >
                 {deleting ? 'Deleting…' : 'Delete Cost'}
-              </button>
-              <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev}>
-                Quit
               </button>
               <button type="button" className="btn btn-secondary inttrf-btn" onClick={selectAllRows} disabled={!gridRows.length}>
                 Select All

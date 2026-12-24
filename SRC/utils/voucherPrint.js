@@ -1,6 +1,8 @@
 import axios from 'axios';
 import { toOracleDate } from './dateFormat';
-import { generatePDF, sharePdfWithWhatsApp, getPdfBlob, printPdfBlob } from './pdfgenerator';
+import { generatePDF, sharePdfWithWhatsApp, getPdfBlob, printPdfBlob, buildReportHtml } from './pdfgenerator';
+import { downloadExcelRows } from './excelExport';
+import { printHtmlDocument } from './openPrintPreviewWindow';
 import { rowFieldAny } from './rowFieldCI';
 
 function textVal(row, keys) {
@@ -30,7 +32,7 @@ export function mapCompdetPrintHeader(row) {
   };
 }
 
-export async function fetchVoucherPrintBundle(apiBase, { compCode, compUid, vrType, vrDate, vrNo }) {
+export async function fetchVoucherPrintBundle(apiBase, { compCode, compUid, vrType, vrDate, vrNo, format }) {
   const oracleDt = toOracleDate(vrDate);
   const no = Number(vrNo) || 0;
   if (!compCode || !oracleDt || !no) {
@@ -42,6 +44,7 @@ export async function fetchVoucherPrintBundle(apiBase, { compCode, compUid, vrTy
     vr_type: vrType,
     vr_date: oracleDt,
     vr_no: no,
+    ...(format ? { format } : {}),
   };
   const printRes = await axios.get(`${apiBase}/api/voucher-entry/print`, {
     params,
@@ -86,24 +89,83 @@ export function buildVoucherPrintMetadata({ payload, company, formData, userName
   };
 }
 
-export async function exportVoucherPdf(apiBase, ctx) {
+export async function loadVoucherPrintPreview(apiBase, ctx) {
   const { payload, company } = await fetchVoucherPrintBundle(apiBase, ctx);
   const metadata = buildVoucherPrintMetadata({ payload, company, ...ctx });
-  await generatePDF('voucher-print', payload, metadata);
+  const html = buildReportHtml('voucher-print', payload, metadata);
+  return { payload, metadata, html };
 }
 
-export async function shareVoucherWhatsApp(apiBase, ctx) {
-  const { payload, company } = await fetchVoucherPrintBundle(apiBase, ctx);
-  const metadata = buildVoucherPrintMetadata({ payload, company, ...ctx });
+export async function exportVoucherPdf(apiBase, ctx, prepared = null) {
+  const pack = prepared || (await loadVoucherPrintPreview(apiBase, ctx));
+  await generatePDF('voucher-print', pack.payload, pack.metadata);
+}
+
+export async function shareVoucherWhatsApp(apiBase, ctx, prepared = null) {
+  const pack = prepared || (await loadVoucherPrintPreview(apiBase, ctx));
+  const metadata = pack.metadata;
   const label = metadata.isReceipt ? 'Receipt' : metadata.documentTitle;
   const no = metadata.isReceipt ? metadata.receiptNo : metadata.vrNo;
   const shareText = `${metadata.companyName} — ${label} No. ${no} dated ${metadata.vrDate}`;
-  await sharePdfWithWhatsApp('voucher-print', payload, metadata, shareText);
+  await sharePdfWithWhatsApp('voucher-print', pack.payload, metadata, shareText);
 }
 
-export async function printVoucherBrowser(apiBase, ctx) {
-  const { payload, company } = await fetchVoucherPrintBundle(apiBase, ctx);
-  const metadata = buildVoucherPrintMetadata({ payload, company, ...ctx });
-  const { blob } = await getPdfBlob('voucher-print', payload, metadata);
+function isMobilePrintContext() {
+  if (typeof document !== 'undefined' && document.querySelector('.app--mobile')) return true;
+  if (typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches) return true;
+  return false;
+}
+
+function wrapVoucherPrintDocument(innerHtml, title) {
+  const safeTitle = String(title || 'Voucher Print').replace(/</g, '&lt;');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${safeTitle}</title>
+    <style>@page { size: A4 portrait; margin: 6mm; } body { margin: 0; background: #fff; }</style>
+    </head><body>${innerHtml || ''}</body></html>`;
+}
+
+export async function printVoucherBrowser(apiBase, ctx, prepared = null) {
+  const pack = prepared || (await loadVoucherPrintPreview(apiBase, ctx));
+  if (isMobilePrintContext() && pack.html) {
+    const title = pack.metadata?.isReceipt
+      ? `Receipt ${pack.metadata.receiptNo || ''}`
+      : `${pack.metadata?.documentTitle || 'Voucher'} ${pack.metadata?.vrNo || ''}`;
+    printHtmlDocument(wrapVoucherPrintDocument(pack.html, title), { preferNewWindow: true, title });
+    return;
+  }
+  const { blob } = await getPdfBlob('voucher-print', pack.payload, pack.metadata);
   await printPdfBlob(blob);
+}
+
+export function downloadVoucherPrintExcel(payload, metadata) {
+  const company = String(metadata?.companyName || 'Company').replace(/\s+/g, '_');
+  if (metadata?.isReceipt || payload?.format === 'receipt') {
+    const rows = (payload?.receipt_lines || [])
+      .filter((ln) => !ln.blank)
+      .map((ln) => ({
+        'Receipt Date': metadata.vrDate || '',
+        'Receipt No.': metadata.receiptNo || '',
+        Party: metadata.partyName || '',
+        'Bill Date': ln.bill_date || '',
+        'Bill No.': ln.bill_no || '',
+        'Bill Amount': Number(ln.bill_amt) || 0,
+        'Int. Amount': Number(ln.int_amt) || 0,
+        Total: Number(ln.total) || 0,
+        'Cash Received': Number(ln.cash_received) || 0,
+      }));
+    if (!rows.length) throw new Error('No receipt lines to export.');
+    downloadExcelRows(rows, 'Receipt', `${company}_Receipt_${metadata.receiptNo || 'doc'}`);
+    return;
+  }
+  const rows = (payload?.voucher_lines || []).map((ln) => ({
+    'Vr.Date': metadata?.vrDate || '',
+    'Vr.No': metadata?.vrNo || '',
+    Code: ln.code || '',
+    Name: ln.name || '',
+    Detail: ln.detail || '',
+    'Chq.No.': ln.chq_no || '',
+    'Dr.Amount': Number(ln.dr_amt) || 0,
+    'Cr.Amount': Number(ln.cr_amt) || 0,
+  }));
+  if (!rows.length) throw new Error('No voucher lines to export.');
+  downloadExcelRows(rows, 'Voucher', `${company}_Voucher_${metadata?.vrNo || 'doc'}`);
 }

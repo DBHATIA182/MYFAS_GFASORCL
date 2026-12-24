@@ -418,7 +418,7 @@ export default function GoodsInwardChecklistModal({
                 {loading ? 'Loading…' : 'Proceed'}
               </button>
               <button type="button" className="btn btn-sm" onClick={onClose}>
-                Quit
+                Close
               </button>
             </div>
             {error ? <p className="purchase-order-checklist-modal__error">{error}</p> : null}
@@ -455,7 +455,7 @@ export default function GoodsInwardChecklistModal({
                   Back
                 </button>
                 <button type="button" className="btn btn-sm" onClick={onClose}>
-                  Quit
+                  Close
                 </button>
               </div>
             </div>

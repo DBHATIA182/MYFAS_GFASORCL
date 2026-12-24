@@ -424,6 +424,11 @@ export default function Slide62ShortageTransfer({ apiBase, formData, userName, o
         <h2 className="sale-bill-page__title inttrf-screen__title">Shortage Transfer</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="shortage-transfer" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
 
@@ -512,9 +517,6 @@ export default function Slide62ShortageTransfer({ apiBase, formData, userName, o
             <div className="inttrf-screen__footer-left">
               <button type="button" className="btn btn-primary inttrf-btn" onClick={handleSave} disabled={saving}>
                 {saving ? 'Saving…' : 'Save'}
-              </button>
-              <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev}>
-                Quit
               </button>
               <button type="button" className="btn btn-secondary inttrf-btn" onClick={handleList} disabled={listing}>
                 {listing ? '…' : 'List'}

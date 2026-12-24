@@ -519,7 +519,7 @@ export default function JobBillEntryForm({ apiBase, formData, userName, onBack }
         <GfasToolbarBtn icon="print" label="Print" onClick={() => setPrintOpen(true)} disabled={busy || mode !== 'view' || !header.orig_r_no} />
         <GfasToolbarBtn icon="voucher" label="Posting" onClick={() => setPostingOpen(true)} disabled={busy || mode !== 'view' || !header.orig_r_no} />
         <GfasToolbarBtn icon="checklist" label="Checklist" onClick={() => setChecklistOpen(true)} disabled={busy} />
-        <GfasToolbarBtn icon="close" label="Close" onClick={onBack} disabled={busy} />
+        <GfasToolbarBtn icon="back" label="Back" onClick={onBack} disabled={busy} />
       </GfasToolbar>
       <p className="purchase-bill-form__status">{status}</p>
 

@@ -954,11 +954,6 @@ export default function Slide16({ apiBase, formData, onPrev, onReset, reportMode
 
         {detailLoading ? <p className="stock-sum-empty">Loading detail...</p> : null}
         {activeTab === 'dateWise' && dateWiseLoading ? <p className="stock-sum-empty">Loading full date-wise rows...</p> : null}
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setReport(null)}>
-            ← Back
-          </button>
-        </div>
       </div>
     );
   }
@@ -975,7 +970,7 @@ export default function Slide16({ apiBase, formData, onPrev, onReset, reportMode
       <form onSubmit={runReport} className="report-form">
         <div className="button-group button-group--form-top">
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+            Back
           </button>
           <button type="submit" className="btn btn-primary" disabled={loading}>
             {loading ? 'Loading…' : 'Run'}
@@ -1018,15 +1013,6 @@ export default function Slide16({ apiBase, formData, onPrev, onReset, reportMode
               </option>
             ))}
           </datalist>
-        </div>
-
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Loading…' : runButtonText}
-          </button>
         </div>
       </form>
     </div>

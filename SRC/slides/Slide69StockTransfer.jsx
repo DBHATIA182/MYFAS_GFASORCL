@@ -239,6 +239,11 @@ export default function Slide69StockTransfer({ apiBase, formData, userName, onPr
         <p className="stktrf-screen__subtitle">Rebuild LOTSTOCK</p>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="stock-transfer" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={busy}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
       {blocked ? <p className="form-error inttrf-screen__error">You do not have permission to run this utility.</p> : null}
@@ -376,11 +381,6 @@ export default function Slide69StockTransfer({ apiBase, formData, userName, onPr
 
         <div className="inttrf-screen__footer-panel">
           <div className="inttrf-screen__footer-toolbar">
-            <div className="inttrf-screen__footer-left">
-              <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev} disabled={busy}>
-                Quit
-              </button>
-            </div>
             <button
               type="button"
               className="btn btn-primary inttrf-btn stktrf-screen__proceed"

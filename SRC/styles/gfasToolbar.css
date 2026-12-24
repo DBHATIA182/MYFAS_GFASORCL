@@ -206,3 +206,110 @@
   gap: 0.2rem;
   max-height: 28px;
 }
+
+/*
+ * Standard module toolbar.
+ * Desktop: 28px. Phone and Mobile view: 36px.
+ * Screen exit is Back. Dialog dismiss stays Close.
+ */
+.gfas-toolbar-btn,
+.voucher-entry-form__toolbar .btn,
+.purchase-order-form__toolbar .btn,
+.report-toolbar .toolbar-actions .btn,
+.report-toolbar .btn-toolbar-back,
+.fas-report-header__back,
+.button-group .btn,
+.loaner-list-screen__actions .btn,
+.inttrf-screen__header-actions .btn,
+.gstprof-screen__footer .btn,
+.voucher-entry-hub__toolbar .btn,
+.module-screen-toolbar .btn {
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  padding: 0 0.55rem !important;
+  border-radius: 5px !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  box-sizing: border-box;
+}
+
+.fas-report-header__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgba(255, 255, 255, 0.35) !important;
+  background: rgba(255, 255, 255, 0.12) !important;
+  color: #fff !important;
+  padding: 0 0.7rem !important;
+}
+
+.fas-report-header__back:hover {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #fff !important;
+}
+
+.btn-toolbar-back {
+  min-width: 0 !important;
+}
+
+@media (max-width: 760px) {
+  .gfas-toolbar,
+  .account-master-screen__toolbar,
+  .voucher-entry-form__toolbar,
+  .purchase-order-form__toolbar {
+    max-height: none;
+    min-height: 36px;
+  }
+
+  .gfas-toolbar-btn,
+  .voucher-entry-form__toolbar .btn,
+  .purchase-order-form__toolbar .btn,
+  .report-toolbar .toolbar-actions .btn,
+  .report-toolbar .btn-toolbar-back,
+  .fas-report-header__back,
+  .button-group .btn,
+  .loaner-list-screen__actions .btn,
+  .inttrf-screen__header-actions .btn,
+  .gstprof-screen__footer .btn,
+  .voucher-entry-hub__toolbar .btn,
+  .module-screen-toolbar .btn {
+    height: 36px !important;
+    min-height: 36px !important;
+    max-height: 36px !important;
+    padding: 0 0.7rem !important;
+    font-size: 0.78rem !important;
+    border-radius: 8px !important;
+  }
+}
+
+.app--mobile .gfas-toolbar,
+.app--mobile .account-master-screen__toolbar,
+.app--mobile .voucher-entry-form__toolbar,
+.app--mobile .purchase-order-form__toolbar {
+  max-height: none;
+  min-height: 36px;
+}
+
+.app--mobile .gfas-toolbar-btn,
+.app--mobile .voucher-entry-form__toolbar .btn,
+.app--mobile .purchase-order-form__toolbar .btn,
+.app--mobile .report-toolbar .toolbar-actions .btn,
+.app--mobile .report-toolbar .btn-toolbar-back,
+.app--mobile .fas-report-header__back,
+.app--mobile .button-group .btn,
+.app--mobile .loaner-list-screen__actions .btn,
+.app--mobile .inttrf-screen__header-actions .btn,
+.app--mobile .gstprof-screen__footer .btn,
+.app--mobile .voucher-entry-hub__toolbar .btn,
+.app--mobile .module-screen-toolbar .btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 0.7rem !important;
+  font-size: 0.78rem !important;
+  border-radius: 8px !important;
+}

@@ -133,7 +133,7 @@ export default function Slide1({
             className="windal-initial-btn windal-initial-btn--ghost"
             onClick={() => (onExit ? onExit() : exitApp())}
           >
-            ← Back
+            Back
           </button>
           <button
             type="button"

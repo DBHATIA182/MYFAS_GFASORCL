@@ -47,14 +47,16 @@ export default function Slide49UtilitiesPlaceholder({
           <h2 className="sale-bill-page__title">{title}</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId={reportType || 'utilities-module'} />
         </div>
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+            Back
+          </button>
+        </div>
         <div className="utility-denied utility-denied--mobile">
           <p className="utility-denied__badge">Desktop only</p>
           <p>
             <strong>Not available on mobile.</strong> {utilityDesktopOnlyMessage(meta)}
           </p>
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back to menu
-          </button>
         </div>
       </div>
     );
@@ -73,6 +75,15 @@ export default function Slide49UtilitiesPlaceholder({
       <div className="master-placeholder-screen__head">
         <h2 className="sale-bill-page__title">{title}</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="utilities-module" />
+      </div>
+
+      <div className="master-placeholder-screen__actions module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+          Back
+        </button>
+        <button type="button" className="btn btn-secondary" onClick={onReset}>
+          Home
+        </button>
       </div>
 
       <div className="master-placeholder-screen__card">
@@ -116,15 +127,6 @@ export default function Slide49UtilitiesPlaceholder({
           <strong>Change User</strong>, and <strong>New Year Books</strong> ({liveCount} of {totalCount} utilities).
           Open them from the Utilities menu.
         </p>
-      </div>
-
-      <div className="master-placeholder-screen__actions">
-        <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back to menu
-        </button>
-        <button type="button" className="btn btn-secondary" onClick={onReset}>
-          Home
-        </button>
       </div>
     </div>
   );

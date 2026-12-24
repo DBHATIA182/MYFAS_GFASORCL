@@ -430,7 +430,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
             reportId="customer-ledger"
             helpViewKey="voucher"
             onBack={() => setShowVoucher(false)}
-            backLabel="← Back to ledger"
+            backLabel="Back"
             showPdf={false}
             showWhatsApp={false}
             onExcel={() => {
@@ -447,11 +447,6 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
         </p>
         <p className="compdet-date-hint">All accounts posted on this voucher (LEDGER).</p>
         <ReportTable data={voucherRows} type="ledger-voucher" />
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setShowVoucher(false)}>
-            ← Back to ledger
-          </button>
-        </div>
       </div>
     );
   }
@@ -465,7 +460,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
           <ReportToolbarActions
             reportId="customer-ledger"
             onBack={handleReportBack}
-            backLabel={openedFromOverdue ? '← Back to overdue' : '← Back'}
+            backLabel={openedFromOverdue ? 'Back' : 'Back'}
             onPdf={() => downloadPDF().catch((err) => alert(err?.message || String(err)))}
             onExcel={() => {
               try {
@@ -518,11 +513,6 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
           />
         </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setShowReport(false)}>
-            ← Back
-          </button>
-        </div>
         <SaleBillPrintModal
           open={billPrintOpen}
           onClose={() => {
@@ -548,7 +538,7 @@ export default function Slide6({ apiBase, onPrev, onReset, formData }) {
         <h2>{ledgerTitle} — parameters</h2>
         <div className="toolbar-actions">
           <button type="button" onClick={onPrev} className="btn btn-secondary btn-toolbar-back">
-            ← Back
+            Back
           </button>
           <button
             type="submit"

@@ -150,6 +150,11 @@ export default function Slide82UpdationStock({ apiBase, formData, userName, onPr
           <h2 className="sale-bill-page__title inttrf-screen__title">Updation Stock</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId="updation-stock" />
         </div>
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={running}>
+            Back
+          </button>
+        </div>
 
         {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
 
@@ -194,9 +199,6 @@ export default function Slide82UpdationStock({ apiBase, formData, userName, onPr
         ) : null}
 
         <div className="updt-screen__footer">
-          <button type="button" className="btn btn-secondary" onClick={onPrev} disabled={running}>
-            Quit
-          </button>
           <button
             type="button"
             className="btn btn-primary"

@@ -439,7 +439,7 @@ export default function Slide57SquareUpAccounts({ apiBase, formData, userName, o
               {proceeding ? '…' : 'Proceed'}
             </button>
             <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev}>
-              Quit
+              Back
             </button>
           </div>
         </div>
@@ -586,9 +586,6 @@ export default function Slide57SquareUpAccounts({ apiBase, formData, userName, o
               </button>
               <button type="button" className="btn btn-secondary inttrf-btn" onClick={handleExcel}>
                 Excel
-              </button>
-              <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev}>
-                Quit
               </button>
               <button type="button" className="btn btn-secondary inttrf-btn" onClick={selectAllRows}>
                 Select All

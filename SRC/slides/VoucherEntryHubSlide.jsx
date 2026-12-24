@@ -1,10 +1,8 @@
 import React from 'react';
 import SessionInfoLine from '../components/SessionInfoLine';
+import SessionToolbarChrome from '../components/SessionToolbarChrome';
 import CashVoucherEntryForm from '../components/CashVoucherEntryForm';
-import {
-  findTransactionModuleItem,
-  voucherHubActionsForEntry,
-} from '../data/transactionModuleConfig';
+import { findTransactionModuleItem } from '../data/transactionModuleConfig';
 import { getVoucherEntryConfigByEntryId } from '../data/voucherEntryTypeConfig';
 
 /**
@@ -21,16 +19,23 @@ export default function VoucherEntryHubSlide({
   hubClassSuffix = 'cash',
 }) {
   const cfg = getVoucherEntryConfigByEntryId(entryId);
-  const actions = voucherHubActionsForEntry(entryId);
   const entryMeta = findTransactionModuleItem(entryId);
-  const backLabel = formData?.voucherHubReturn ? '← Back to report' : '← Back to menu';
+  const screenTitle = entryMeta?.title || cfg.title;
 
   return (
     <div className={`slide voucher-entry-hub voucher-entry-hub--${hubClassSuffix}`}>
       <div className="voucher-entry-hub__shell">
-        <header className="voucher-entry-hub__head">
-          <h2 className="voucher-entry-hub__title">{entryMeta?.title || cfg.title}</h2>
-          <SessionInfoLine formData={formData} userName={userName} helpReportId={cfg.helpReportId} />
+        <header className="voucher-entry-hub__head voucher-entry-hub__head--purchase-compact">
+          <SessionInfoLine
+            formData={formData}
+            userName={userName}
+            actions={
+              <>
+                <h2 className="voucher-entry-hub__screen-title">{screenTitle}</h2>
+                <SessionToolbarChrome helpReportId={cfg.helpReportId} />
+              </>
+            }
+          />
         </header>
 
         <div className="voucher-entry-hub__body">
@@ -51,42 +56,7 @@ export default function VoucherEntryHubSlide({
               }
             />
           </section>
-
-          {actions.length > 0 ? (
-            <section className="voucher-entry-hub__actions" aria-labelledby={`${entryId}-actions-heading`}>
-              <h3 id={`${entryId}-actions-heading`} className="voucher-entry-hub__section-label">
-                {cfg.voucherKindLabel} actions
-              </h3>
-              <div className="voucher-entry-hub__action-grid" role="list">
-                {actions.map((action) => {
-                  const live = Boolean(action.implemented && action.slide);
-                  return (
-                    <button
-                      key={action.id}
-                      type="button"
-                      className={`voucher-entry-hub__action${live ? ' voucher-entry-hub__action--live' : ''}`}
-                      role="listitem"
-                      title={action.description}
-                      onClick={() => onOpenAction?.(action.id)}
-                    >
-                      <span className="voucher-entry-hub__action-icon" aria-hidden="true">
-                        {live ? '✓' : '▣'}
-                      </span>
-                      <span className="voucher-entry-hub__action-label">{action.shortTitle}</span>
-                      <span className="voucher-entry-hub__action-title">{action.description}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          ) : null}
         </div>
-
-        <footer className="voucher-entry-hub__foot">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            {backLabel}
-          </button>
-        </footer>
       </div>
     </div>
   );

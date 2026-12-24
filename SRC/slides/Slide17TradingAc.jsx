@@ -812,6 +812,11 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
   if (screen === 'manual') {
     return (
       <div className="slide slide-report slide-17">
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={() => setScreen('form')}>
+            Back
+          </button>
+        </div>
         <h2>Trading A/C - Enter Closing Stock</h2>
         <p className="company-info">
           {compName} | FY {compYear} | As on {toDisplayDate(edt)}
@@ -874,9 +879,6 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
           </table>
         </div>
         <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setScreen('form')}>
-            ← Back
-          </button>
           <button type="button" className="btn btn-primary" onClick={saveManualAndRun} disabled={loading}>
             {loading ? 'Saving…' : 'Confirm and Run Trading'}
           </button>
@@ -1243,7 +1245,7 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
             reportId="trading-ac"
             helpProps={{ includeSalesEntry: false, includeStockLot: true, appName: 'GFASORCL Accounting' }}
             onBack={() => setScreen('ledger')}
-            backLabel="← Back to Ledger"
+            backLabel="Back"
           />
         </div>
         <div className="report-info">
@@ -1312,7 +1314,7 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
               reportId="trading-ac"
               helpProps={{ includeSalesEntry: false, includeStockLot: true, appName: 'GFASORCL Accounting' }}
               onBack={() => setGlVoucherRows(null)}
-              backLabel="← Back to ledger"
+              backLabel="Back"
               showPdf={false}
               showWhatsApp={false}
               onExcel={() => {
@@ -1342,14 +1344,6 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
             <ReportTable data={glVoucherRows} type="ledger-voucher" />
           </div>
 
-          <div className="button-group">
-            <button type="button" onClick={() => setGlVoucherRows(null)} className="btn btn-secondary">
-              ← Back to ledger
-            </button>
-            <button type="button" onClick={backFromGlLedger} className="btn btn-secondary">
-              ← Back to Trading A/C
-            </button>
-          </div>
           {glSaleBillModal}
         </div>
       );
@@ -1363,7 +1357,7 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
             reportId="trading-ac"
             helpProps={{ includeSalesEntry: false, includeStockLot: true, appName: 'GFASORCL Accounting' }}
             onBack={backFromGlLedger}
-            backLabel="← Back to Trading A/C"
+            backLabel="Back"
             onPdf={() => generatePDF('ledger', glLedgerRows, glLedgerPdfMeta()).catch((e) => alert(e?.message || String(e)))}
             onExcel={() => {
               try {
@@ -1404,11 +1398,6 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
           />
         </div>
 
-        <div className="button-group">
-          <button type="button" onClick={backFromGlLedger} className="btn btn-secondary">
-            ← Back to Trading A/C
-          </button>
-        </div>
         {glSaleBillModal}
       </div>
     );
@@ -1425,7 +1414,7 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
       <form onSubmit={runReport} className="report-form report-form--trading">
         <div className="button-group button-group--form-top">
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+            Back
           </button>
           <button type="submit" className="btn btn-primary" disabled={loading}>
             {loading ? 'Loading…' : 'Run'}
@@ -1514,14 +1503,6 @@ export default function Slide17TradingAc({ apiBase, formData = {}, onPrev, onRes
             <option value="A">A</option>
             <option value="M">M</option>
           </select>
-        </div>
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Loading…' : 'Run'}
-          </button>
         </div>
       </form>
 

@@ -1,7 +1,7 @@
 import React from 'react';
 import { GfasToolbar, GfasToolbarBtn } from './GfasToolbar';
 
-/** Sale bill toolbar — single line (New/Edit/Delete/Save/List/Print/ChkList/Close). */
+/** Sale bill toolbar — single line (New/Edit/Delete/Save/List/Print/ChkList/Back). */
 export default function SaleBillToolbar({
   busy,
   mode,
@@ -33,7 +33,7 @@ export default function SaleBillToolbar({
       />
       <GfasToolbarBtn icon="delete" label="Delete" variant="danger" onClick={onDelete} disabled={busy || !hasBill || !sbPerms?.canDelete} />
       <GfasToolbarBtn icon="save" label="Save" variant="primary" className="pb-entry-toolbar__save" onClick={onSave} disabled={busy || !editable} />
-      <GfasToolbarBtn icon="close" label="Close" onClick={onClose} disabled={busy} />
+      <GfasToolbarBtn icon="back" label="Back" onClick={onClose} disabled={busy} />
       <GfasToolbarBtn icon="list" label="List" onClick={onList} disabled={busy} />
       <GfasToolbarBtn icon="print" label="Print" onClick={onPrint} disabled={busy || !hasBill} />
       <GfasToolbarBtn icon="voucher" label="Posting" onClick={onPosting} disabled={busy || !hasBill} />

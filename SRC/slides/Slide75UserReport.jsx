@@ -188,6 +188,11 @@ export default function Slide75UserReport({ apiBase, formData, userName, onPrev 
         <h2 className="sale-bill-page__title inttrf-screen__title">User Report</h2>
         <SessionInfoLine formData={formData} userName={userName} helpReportId="user-report" />
       </div>
+      <div className="module-screen-toolbar">
+        <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev} disabled={loading}>
+          Back
+        </button>
+      </div>
 
       {err ? <p className="form-error inttrf-screen__error">{err}</p> : null}
 
@@ -309,9 +314,6 @@ export default function Slide75UserReport({ apiBase, formData, userName, onPrev 
 
         <div className="inttrf-screen__footer-panel usrrpt-screen__footer">
           <div className="inttrf-screen__footer-toolbar usrrpt-screen__footer-toolbar">
-            <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev} disabled={loading}>
-              Quit
-            </button>
             <div className="usrrpt-screen__footer-actions">
               <button
                 type="button"

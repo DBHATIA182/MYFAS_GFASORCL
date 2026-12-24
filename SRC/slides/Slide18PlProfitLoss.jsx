@@ -410,7 +410,7 @@ export default function Slide18PlProfitLoss({ apiBase, formData = {}, onPrev, on
             reportId="pl-profit-loss"
             helpProps={{ includeSalesEntry: false, includeStockLot: true, appName: 'GFASORCL Accounting' }}
             onBack={() => setScreen(SCREEN.LEDGER)}
-            backLabel="← Back to ledger"
+            backLabel="Back"
             showPdf={false}
             showWhatsApp={false}
             onExcel={() => {
@@ -438,12 +438,6 @@ export default function Slide18PlProfitLoss({ apiBase, formData = {}, onPrev, on
           <ReportTable data={voucherRows} type="ledger-voucher" />
         </div>
         <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setScreen(SCREEN.LEDGER)}>
-            ← Back to ledger
-          </button>
-          <button type="button" className="btn btn-secondary" onClick={() => setScreen(SCREEN.REPORT)}>
-            ← Back to P&amp;L
-          </button>
           {typeof onReset === 'function' ? (
             <button type="button" className="btn btn-primary" onClick={onReset}>
               🏠 Home
@@ -463,7 +457,7 @@ export default function Slide18PlProfitLoss({ apiBase, formData = {}, onPrev, on
             reportId="pl-profit-loss"
             helpProps={{ includeSalesEntry: false, includeStockLot: true, appName: 'GFASORCL Accounting' }}
             onBack={() => setScreen(SCREEN.REPORT)}
-            backLabel="← Back to P&L"
+            backLabel="Back"
           />
         </div>
         <LedgerReportHeader
@@ -482,11 +476,6 @@ export default function Slide18PlProfitLoss({ apiBase, formData = {}, onPrev, on
             onVoucherClick={runLedgerVoucher}
             onLedgerSaleBillClick={openLedgerSaleBill}
           />
-        </div>
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setScreen(SCREEN.REPORT)}>
-            ← Back to P&L
-          </button>
         </div>
         <SaleBillPrintModal
           open={billPrintOpen}
@@ -718,7 +707,7 @@ export default function Slide18PlProfitLoss({ apiBase, formData = {}, onPrev, on
       <form onSubmit={runReport} className="report-form report-form--trading">
         <div className="button-group button-group--form-top">
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+            Back
           </button>
           <button type="submit" className="btn btn-primary" disabled={loading}>
             {loading ? 'Loading…' : 'Run'}
@@ -795,14 +784,6 @@ export default function Slide18PlProfitLoss({ apiBase, formData = {}, onPrev, on
             <option value="A">A</option>
             <option value="M">M</option>
           </select>
-        </div>
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
-          </button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Loading…' : 'Run'}
-          </button>
         </div>
       </form>
     </div>

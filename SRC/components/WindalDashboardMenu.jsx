@@ -307,7 +307,7 @@ export default function WindalDashboardMenu({ formData, onPrev, onNext, onExit }
               helpCompanyName={contextCompany}
             />
             <button type="button" className="windal-dash__topbar-exit" onClick={onPrev} title="Change company / year">
-              ← Back
+              Back
             </button>
           </div>
         </header>

@@ -514,7 +514,7 @@ export default function DispatchChallanChecklistModal({
                 Excel
               </button>
               <button type="button" className="btn btn-sm" onClick={onClose}>
-                Quit
+                Close
               </button>
             </div>
           </div>
@@ -522,7 +522,7 @@ export default function DispatchChallanChecklistModal({
           <div className="purchase-order-checklist-modal__report">
             <div className="purchase-order-checklist-modal__actions" style={{ padding: '0.35rem 0.75rem' }}>
               <button type="button" className="btn btn-sm" onClick={() => setStep('entry')}>
-                ← Filters
+                Back
               </button>
               <button
                 type="button"
@@ -563,7 +563,7 @@ export default function DispatchChallanChecklistModal({
                 Print
               </button>
               <button type="button" className="btn btn-sm" onClick={onClose}>
-                Quit
+                Close
               </button>
             </div>
             {exportErr ? (

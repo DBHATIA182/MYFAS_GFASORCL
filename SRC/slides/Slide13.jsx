@@ -478,7 +478,7 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
           <h2>Sale Bill Printing</h2>
           <div className="toolbar-actions">
             <button type="button" className="btn btn-toolbar-back" onClick={() => setShowReport(false)}>
-              ← Back
+              Back
             </button>
           </div>
         </div>
@@ -664,11 +664,6 @@ export default function Slide13({ apiBase, formData, onPrev, onReset, viewMode =
           </div>
         </div>
 
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={() => setShowReport(false)}>
-            ← Back
-          </button>
-        </div>
       </div>
     );
   }

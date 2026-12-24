@@ -1016,7 +1016,7 @@ export default function GoodsInwardEntryForm({ apiBase, formData, userName, onBa
         <div className="purchase-order-form__denied">
           <p className="deploy-update-msg deploy-update-msg--err">{permErr || 'Access Denied (INWARD / F12).'}</p>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onBack}>
-            Close
+            Back
           </button>
         </div>
       ) : null}
@@ -1082,23 +1082,10 @@ export default function GoodsInwardEntryForm({ apiBase, formData, userName, onBa
                 CheckList
               </button>
               <button type="button" className="btn btn-sm" onClick={onBack} disabled={busy}>
-                Close
+                Back
               </button>
-              {mode !== 'view' ? (
-                <span className={`voucher-entry-form__mode voucher-entry-form__mode--${mode}`}>
-                  {mode === 'new' ? 'New' : 'Edit'}
-                </span>
-              ) : null}
             </div>
-            <ModuleRightsPanel
-              className="purchase-order-form__perms"
-              title="INWARD (F12)"
-              fieldLabel="F12"
-              raw={inwardPerms?.f12}
-              perms={inwardPerms}
-              userName={userName}
-              source={inwardPerms?.source ? String(inwardPerms.source) : ''}
-            />
+            <ModuleRightsPanel variant="iconsOnly" perms={inwardPerms} className="purchase-bill-form__perms" />
           </div>
           {status ? (
             <p

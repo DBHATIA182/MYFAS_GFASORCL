@@ -468,7 +468,7 @@ export default function Slide47DetailMaster({ apiBase, formData, userName, onPre
           <h2 className="sale-bill-page__title">Detail Master</h2>
           <p className="sale-bill-loading-card__text">Loading…</p>
           <button type="button" className="btn btn-secondary" onClick={onPrev}>
-            ← Back
+            Back
           </button>
         </div>
       </div>
@@ -481,7 +481,7 @@ export default function Slide47DetailMaster({ apiBase, formData, userName, onPre
         <h2 className="sale-bill-page__title">Detail Master</h2>
         <p className="deploy-update-msg deploy-update-msg--err">{err || 'Access denied (F5).'}</p>
         <button type="button" className="btn btn-secondary" onClick={onPrev}>
-          ← Back
+          Back
         </button>
       </div>
     );

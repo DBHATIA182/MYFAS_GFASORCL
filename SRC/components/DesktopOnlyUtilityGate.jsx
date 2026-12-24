@@ -18,14 +18,16 @@ export default function DesktopOnlyUtilityGate({ utilityId, formData, userName, 
           <h2 className="sale-bill-page__title inttrf-screen__title">{item.title}</h2>
           <SessionInfoLine formData={formData} userName={userName} helpReportId={utilityId} />
         </div>
+        <div className="module-screen-toolbar">
+          <button type="button" className="btn btn-secondary btn-toolbar-back" onClick={onPrev}>
+            Back
+          </button>
+        </div>
         <div className="utility-denied utility-denied--mobile">
           <p className="utility-denied__badge">Desktop only</p>
           <p>
             <strong>Not available on mobile.</strong> {utilityDesktopOnlyMessage(item)}
           </p>
-          <button type="button" className="btn btn-secondary inttrf-btn" onClick={onPrev}>
-            Back to menu
-          </button>
         </div>
       </div>
     );

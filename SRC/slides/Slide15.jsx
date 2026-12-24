@@ -875,7 +875,7 @@ export default function Slide15({ apiBase, formData, onPrev, onReset }) {
       </p>
       <form onSubmit={runReport} className="report-form">
         <div className="button-group button-group--form-top">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>← Back</button>
+          <button type="button" className="btn btn-secondary" onClick={onPrev}>Back</button>
           <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Loading…' : 'Run'}</button>
         </div>
         <div className="form-group"><label>Starting date</label><input type="date" className="form-input" value={sDate} onChange={(e) => setSDate(e.target.value)} required /></div>
@@ -888,10 +888,6 @@ export default function Slide15({ apiBase, formData, onPrev, onReset }) {
         <div className="form-group"><label>Include exempted in BTOCL (Y/N)</label><input className="form-input" value={btoclYn} maxLength={1} onChange={(e) => setBtoclYn(toUpperOneChar(e.target.value))} /></div>
         <div className="form-group"><label>Include exempted in BTOCS (Y/N)</label><input className="form-input" value={btocsYn} maxLength={1} onChange={(e) => setBtocsYn(toUpperOneChar(e.target.value))} /></div>
         <div className="form-group"><label>B2CL LIMIT 250000/100000 (1/2)</label><input className="form-input" value={b2clLimitMode} maxLength={1} onChange={(e) => setB2clLimitMode(toUpperOneChar(e.target.value))} /></div>
-        <div className="button-group">
-          <button type="button" className="btn btn-secondary" onClick={onPrev}>← Back</button>
-          <button type="submit" className="btn btn-primary" disabled={loading}>{loading ? 'Loading…' : 'Run'}</button>
-        </div>
       </form>
     </div>
   );
